@@ -223,7 +223,8 @@ body:has(.cart-pill) .whatsapp {
   height: 100%;
   object-fit: cover;
   /* Fica um pouco para trás enquanto a página sobe. */
-  translate: 0 calc(var(--p, 0) * 30%);
+  translate: 0 calc(var(--p, 0) * 42%);
+  will-change: translate;
   animation: push-in 14s cubic-bezier(0.15, 0.6, 0.3, 1) backwards;
 }
 @keyframes push-in {
@@ -327,12 +328,13 @@ body:has(.cart-pill) .whatsapp {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  scale: 1.18;
-  transform: translate(calc(var(--x, 0) * -5%), calc(var(--y, 0) * -5% + var(--p, 0) * 7%));
+  scale: 1.24;
+  will-change: transform;
+  transform: translate(calc(var(--x, 0) * -5%), calc(var(--y, 0) * -5% + var(--p, 0) * 10%));
   transition: scale 0.9s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .product:hover .photo img {
-  scale: 1.28;
+  scale: 1.32;
 }
 .photo span {
   font: 900 9rem var(--display);
@@ -723,19 +725,45 @@ body:has(.cart-pill) .whatsapp {
   width: max(58%, 100svh);
   height: 100%;
   object-fit: cover;
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 32%);
-  mask-image: linear-gradient(90deg, transparent, #000 32%);
-  transform: scale(calc(1.3 - var(--in, 1) * 0.3 + var(--out, 0) * 0.12));
+  transform-origin: 70% 60%;
+  transform: translateY(calc((1 - var(--in, 1)) * -22% + var(--out, 0) * 7%))
+    scale(calc(1.35 - var(--in, 1) * 0.3 + var(--out, 0) * 0.15));
+  will-change: transform;
+}
+/* Emenda a foto no fundo. Um degradê por cima custa bem menos por quadro que uma máscara. */
+.showcase article::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  --photo: max(58%, 100svh);
+  background: linear-gradient(
+    90deg,
+    var(--back) calc(100% - var(--photo)),
+    transparent calc(100% - var(--photo) * 0.66)
+  );
+}
+/* O produto que está sendo coberto escurece, e o próximo parece passar por cima. */
+.showcase article::after {
+  content: '';
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  background: #140905;
+  opacity: calc(var(--out, 0) * 0.45);
+  pointer-events: none;
 }
 .showcase-copy {
   position: relative;
+  z-index: 2;
+  will-change: transform;
   max-width: min(46rem, 56%);
   padding-left: clamp(1rem, 4vw, 2.5rem);
-  transform: translateY(calc((1 - var(--in, 1)) * 14svh - var(--out, 0) * 14svh));
+  transform: translateY(calc((1 - var(--in, 1)) * 26svh - var(--out, 0) * 16svh));
 }
 .showcase h2 {
   font: 900 clamp(2.8rem, min(7.2vw, 15svh), 7.5rem) / 0.95 var(--display);
-  font-stretch: calc(50% + var(--in, 1) * 45%);
+  font-stretch: 95%;
   letter-spacing: -0.03em;
   text-wrap: balance;
 }
@@ -776,8 +804,9 @@ body:has(.cart-pill) .whatsapp {
     inset: 0 0 auto;
     width: 100%;
     height: 62svh;
-    -webkit-mask-image: linear-gradient(#000 72%, transparent);
-    mask-image: linear-gradient(#000 72%, transparent);
+  }
+  .showcase article::before {
+    background: linear-gradient(transparent 44svh, var(--back) 61svh);
   }
   .showcase-copy {
     max-width: none;

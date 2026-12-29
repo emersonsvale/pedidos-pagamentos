@@ -18,6 +18,7 @@ function add(product: Product, from: Element) {
 
 const section = ref<HTMLElement>();
 let stop = () => {};
+const written = new WeakMap<Element, string>();
 
 /**
  * Cada produto gruda no topo e o seguinte sobe por cima. `--in` vai de 0 a 1 enquanto ele entra
@@ -28,8 +29,12 @@ function draw() {
   const passed = -root.getBoundingClientRect().top / innerHeight;
   [...root.children].forEach((slide, index) => {
     const clamp = (value: number) => Math.min(Math.max(value, 0), 1).toFixed(3);
-    (slide as HTMLElement).style.setProperty('--in', clamp(passed - index + 1));
-    (slide as HTMLElement).style.setProperty('--out', clamp(passed - index));
+    const [entering, leaving] = [clamp(passed - index + 1), clamp(passed - index)];
+    // Só mexe em quem mudou: no máximo dois produtos por quadro.
+    if (written.get(slide) === entering + leaving) return;
+    written.set(slide, entering + leaving);
+    (slide as HTMLElement).style.setProperty('--in', entering);
+    (slide as HTMLElement).style.setProperty('--out', leaving);
   });
 }
 onMounted(() => {

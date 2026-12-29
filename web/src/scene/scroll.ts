@@ -8,7 +8,9 @@ export function smoothScroll(): () => void {
   const lenis = new Lenis({
     autoRaf: true,
     anchors: true,
-    lerp: 0.085,
+    // Quanto da distância que falta é andada por quadro: menor desliza por mais tempo.
+    lerp: 0.05,
+    wheelMultiplier: 1.1,
     prevent: (node) => !!node.closest('dialog, textarea, select'),
   });
   return () => lenis.destroy();
