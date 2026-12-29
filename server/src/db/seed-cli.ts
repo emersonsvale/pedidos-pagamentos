@@ -26,7 +26,8 @@ const products = [
 ];
 
 const db = createPool(url);
-for (const product of products) {
+// A loja mostra o mais novo primeiro: gravar de trás para a frente mantém a ordem da lista.
+for (const product of products.toReversed()) {
   await db.query(
     `INSERT INTO products (sku, name, description, price_cents, coffees)
      VALUES ($1, $2, $3, $4, COALESCE($5::text[], '{}'))
