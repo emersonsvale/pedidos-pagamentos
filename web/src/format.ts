@@ -6,6 +6,9 @@ const date = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: '
 export const brl = (cents: number) => money.format(cents / 100);
 export const when = (iso: string) => date.format(new Date(iso));
 
+/** "2026-12-29" vira "29/12", sem passar por Date, que mudaria o dia conforme o fuso. */
+export const dayLabel = (day: string) => day.slice(5).split('-').reverse().join('/');
+
 const LABELS: Record<string, string> = {
   awaiting_payment: 'Aguardando pagamento',
   paid: 'Pago',
@@ -34,14 +37,17 @@ export function eventLabel(event: { type: string; toStatus: string | null }): st
   return `${subject}: ${statusLabel(event.toStatus)}`;
 }
 
-export const GRINDS: { value: Grind; option: string; label: string }[] = [
-  { value: 'whole', option: 'Em grão', label: 'em grão' },
-  { value: 'fine', option: 'Fina, espresso', label: 'moagem fina' },
-  { value: 'medium', option: 'Média, coador', label: 'moagem média' },
-  { value: 'coarse', option: 'Grossa, prensa', label: 'moagem grossa' },
+/** Da mais grossa para a mais fina, que é a ordem em que o moedor é regulado. */
+export const GRINDS: { value: Grind; option: string; use: string; label: string }[] = [
+  { value: 'whole', option: 'Em grão', use: 'Para moer em casa', label: 'em grão' },
+  { value: 'coarse', option: 'Grossa', use: 'Prensa francesa', label: 'moagem grossa' },
+  { value: 'medium', option: 'Média', use: 'Coador e cafeteira elétrica', label: 'moagem média' },
+  { value: 'fine', option: 'Fina', use: 'Espresso e cafeteira italiana', label: 'moagem fina' },
 ];
 
+export const grindLabel = (grind?: Grind | null) => GRINDS.find((g) => g.value === grind)?.label;
+
 export function itemName(name: string, grind?: Grind | null) {
-  const label = GRINDS.find((g) => g.value === grind)?.label;
+  const label = grindLabel(grind);
   return label ? `${name}, ${label}` : name;
 }

@@ -40,6 +40,35 @@ export interface OrderDetail extends OrderSummary {
     createdAt: string;
   }[];
 }
+export interface ProductStats {
+  id: string;
+  sku: string;
+  name: string;
+  sold: number;
+  revenueCents: number;
+  views: number;
+}
+export interface Totals {
+  revenueCents: number;
+  paidOrders: number;
+  orders: number;
+}
+export interface Overview {
+  current: Totals;
+  previous: Totals;
+  daily: { day: string; revenueCents: number; paidOrders: number }[];
+  bestSellers: ProductStats[];
+  worstSellers: ProductStats[];
+  mostViewed: ProductStats[];
+}
+export interface Customer {
+  id: string;
+  name: string;
+  email: string;
+  orders: number;
+  paidCents: number;
+  lastOrderAt: string;
+}
 export interface Page<T> {
   items: T[];
   nextCursor: string | null;

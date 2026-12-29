@@ -1,0 +1,473 @@
+/* Painel: outro ambiente, mais calmo que a loja, com a mesma marca. */
+.admin-wait {
+  padding: 3rem;
+}
+.login {
+  display: grid;
+  min-height: 100svh;
+}
+.login img {
+  display: none;
+}
+.login form {
+  align-self: center;
+  width: min(100% - 2.5rem, 24rem);
+  margin: 2rem auto;
+}
+.login .brand,
+.side .brand {
+  margin: 0;
+  font: 900 1.6rem var(--display);
+  font-stretch: 140%;
+}
+.login h1 {
+  margin: 2.5rem 0 1.5rem;
+  font: 850 2.4rem/1.05 var(--display);
+}
+.login form > a {
+  display: inline-block;
+  margin-top: 1.5rem;
+}
+.login .primary {
+  min-height: 3.3rem;
+  margin-top: 0.5rem;
+}
+@media (min-width: 56rem) {
+  .login {
+    grid-template-columns: 1.1fr 1fr;
+  }
+  .login img {
+    display: block;
+    width: 100%;
+    height: 100svh;
+    object-fit: cover;
+  }
+}
+
+.admin {
+  min-height: 100svh;
+  background: #f5f2f1;
+}
+.side {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  padding: 1rem;
+  background: var(--espresso);
+  color: var(--white);
+}
+.side nav {
+  display: flex;
+  order: 1;
+  width: 100%;
+  gap: 0.25rem;
+}
+.side nav a {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.55rem 0.2rem;
+  border-radius: 14px;
+  color: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.side nav a:hover {
+  background: rgb(255 255 255 / 0.1);
+}
+.side nav a.router-link-exact-active {
+  background: var(--yellow);
+  color: var(--espresso);
+}
+.side svg {
+  width: 1.5rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.side-end {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+.side-end a {
+  color: inherit;
+}
+.side-end button {
+  min-height: 2.4rem;
+  background: rgb(255 255 255 / 0.14);
+  color: inherit;
+}
+.side :focus-visible {
+  outline-color: var(--yellow);
+}
+.admin > main {
+  display: grid;
+  align-content: start;
+  gap: 1.25rem;
+  min-width: 0;
+  padding: 1.5rem 1rem 4rem;
+}
+@media (min-width: 62rem) {
+  .admin {
+    display: grid;
+    grid-template-columns: 15rem 1fr;
+  }
+  .side {
+    position: sticky;
+    top: 0;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 2.5rem;
+    height: 100svh;
+    padding: 1.75rem 1rem;
+  }
+  .side .brand {
+    padding-left: 0.9rem;
+  }
+  .side nav {
+    flex-direction: column;
+    order: 0;
+  }
+  .side nav a {
+    flex: none;
+    flex-direction: row;
+    gap: 0.8rem;
+    padding: 0.75rem 0.9rem;
+    font-size: 1rem;
+  }
+  .side-end {
+    justify-content: space-between;
+    margin-top: auto;
+    padding-left: 0.9rem;
+  }
+  .admin > main {
+    width: 100%;
+    max-width: 80rem;
+    padding: 2rem clamp(1.5rem, 3vw, 3rem) 4rem;
+  }
+}
+
+.admin-head {
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.admin-head h1 {
+  font: 850 2.1rem/1.1 var(--display);
+}
+.segments {
+  display: flex;
+  max-width: 100%;
+  overflow-x: auto;
+  padding: 0.25rem;
+  border-radius: 99px;
+  background: var(--white);
+}
+.segments button {
+  flex: none;
+  min-height: 2.5rem;
+  padding-inline: 1rem;
+  background: none;
+}
+.segments button[aria-pressed='true'] {
+  background: var(--espresso);
+  color: var(--white);
+}
+.search {
+  display: flex;
+  gap: 0.5rem;
+}
+.search input:not([type='checkbox']) {
+  margin: 0;
+}
+.search button {
+  background: var(--espresso);
+  color: var(--white);
+}
+.filter {
+  margin: 0;
+}
+
+.overview {
+  display: grid;
+  gap: 1.25rem;
+  min-width: 0;
+  transition: opacity 0.2s;
+}
+.overview[aria-busy='true'] {
+  opacity: 0.55;
+}
+.card {
+  min-width: 0;
+  padding: 1.25rem;
+  border-radius: 20px;
+  background: var(--white);
+}
+.card h2 {
+  font-size: 1.15rem;
+}
+.card > button {
+  margin-top: 1rem;
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13.5rem), 1fr));
+  gap: 1.25rem;
+  margin: 0;
+}
+.tiles > div {
+  padding: 1.25rem;
+  border-radius: 20px;
+  background: var(--white);
+}
+.tiles dt {
+  font-weight: 600;
+}
+.tiles dd {
+  margin: 0.35rem 0;
+  font: 850 2rem/1.15 var(--display);
+  font-stretch: 82%;
+  white-space: nowrap;
+}
+.up {
+  color: var(--leaf);
+}
+.down {
+  color: #a30f30;
+}
+.trio {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: 1.25rem;
+}
+.ranking li {
+  display: grid;
+  grid-template-columns: 3rem 1fr;
+  gap: 0.8rem;
+  align-items: center;
+  margin-top: 1rem;
+  line-height: 1.3;
+}
+.admin img,
+.no-photo {
+  width: 3rem;
+  height: 3rem;
+  border-radius: 12px;
+}
+.no-photo {
+  display: grid;
+  flex: none;
+  place-items: center;
+  background: var(--yellow);
+  font: 900 1.4rem var(--display);
+}
+.meter {
+  display: block;
+  height: 0.5rem;
+  margin: 0.3rem 0;
+  border-radius: 4px;
+  background: #f1eae7;
+}
+.meter i {
+  display: block;
+  min-width: 2px;
+  height: 100%;
+  border-radius: 0 4px 4px 0;
+  background: var(--cherry);
+}
+
+/* Gráfico */
+.chart {
+  margin: 1.5rem 0 0;
+}
+.chart-plot {
+  position: relative;
+  height: 15rem;
+  margin: 0 0 2rem 4.6rem;
+}
+.tick {
+  position: absolute;
+  right: 0;
+  left: 0;
+  border-top: 1px solid #ece4e1;
+}
+.tick em {
+  position: absolute;
+  left: -4.6rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-style: normal;
+  white-space: nowrap;
+  transform: translateY(-50%);
+}
+.bars {
+  position: absolute;
+  inset: 0;
+  display: flex;
+}
+.bars > div {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: end;
+  justify-content: center;
+  min-width: 0;
+}
+.bars i {
+  width: calc(100% - 2px);
+  max-width: 24px;
+  border-radius: 4px 4px 0 0;
+  background: var(--cherry);
+  transition: height 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.bars .on {
+  background: rgb(34 17 12 / 0.06);
+}
+.bars .on i {
+  background: #8d0b27;
+}
+.bars span {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  color: var(--muted);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+.tip {
+  position: absolute;
+  bottom: calc(100% + 0.25rem);
+  left: calc(var(--at) * 100%);
+  padding: 0.5rem 0.8rem;
+  border-radius: 12px;
+  background: var(--espresso);
+  color: var(--white);
+  font-size: 0.85rem;
+  white-space: nowrap;
+  transform: translateX(calc(var(--at) * -100%));
+  pointer-events: none;
+}
+.tip strong {
+  display: block;
+  font-size: 1.05rem;
+}
+.chart summary {
+  width: max-content;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+/* Tabelas */
+.admin table {
+  width: 100%;
+  margin-top: 0.5rem;
+  border-collapse: collapse;
+}
+.admin th {
+  padding: 0.5rem 0.6rem 0.5rem 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+  text-align: left;
+}
+.admin td {
+  padding: 0.75rem 0.6rem 0.75rem 0;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.admin td .badge {
+  white-space: nowrap;
+}
+.admin .n {
+  padding-right: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.admin th.n + .n,
+.admin td.n + .n {
+  padding-left: 1rem;
+}
+.clickable {
+  cursor: pointer;
+}
+.clickable:hover {
+  background: #fbf7f5;
+}
+.cell {
+  min-height: 0;
+  padding: 0;
+  border-radius: 4px;
+  background: none;
+  text-align: left;
+}
+.cell:not(:disabled):hover {
+  transform: none;
+  text-decoration: underline;
+}
+.with-photo {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+@media (max-width: 48rem) {
+  .wide-only {
+    display: none;
+  }
+  .admin td .badge {
+    border-radius: 12px;
+    white-space: normal;
+  }
+}
+
+/* Painel lateral de detalhes */
+.sheet {
+  width: min(100%, 30rem);
+  height: 100dvh;
+  max-height: none;
+  margin: 0 0 0 auto;
+  padding: 0;
+  border: 0;
+  background: var(--white);
+  color: var(--espresso);
+}
+.sheet:focus-visible {
+  outline: none;
+}
+.sheet[open] {
+  animation: slide-in 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes slide-in {
+  from {
+    transform: translateX(4rem);
+    opacity: 0;
+  }
+}
+.sheet::backdrop {
+  background: rgb(34 17 12 / 0.55);
+}
+.sheet > div {
+  padding: 1.5rem;
+}
+.sheet h2 {
+  font: 850 1.6rem/1.15 var(--display);
+}
+.sheet h3 {
+  margin: 1.5rem 0 0.4rem;
+}
+.sheet .code {
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}

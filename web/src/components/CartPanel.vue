@@ -1,0 +1,85 @@
+<script setup lang="ts">
+import type { Grind, Product } from '../api';
+import { brl, grindLabel } from '../format';
+import { photoOf } from '../photos';
+
+export interface CartLine {
+  product: Product;
+  grind?: Grind;
+  quantity: number;
+}
+
+defineProps<{
+  lines: CartLine[];
+  count: number;
+  total: number;
+  sending: boolean;
+  error: string;
+}>();
+defineEmits<{ change: [line: CartLine, delta: number, from: Element]; submit: [] }>();
+const name = defineModel<string>('name', { required: true });
+const email = defineModel<string>('email', { required: true });
+</script>
+
+<template>
+  <h2 id="cart-title" class="row">
+    Seu pedido
+    <span v-if="count" :key="count" class="count num pop">{{ count }}</span>
+  </h2>
+  <p v-if="error" class="notice error" role="alert">{{ error }}</p>
+  <p v-if="!lines.length" class="muted">
+    Nada escolhido ainda. O que você adicionar aparece aqui, com o total.
+  </p>
+  <form v-else @submit.prevent="$emit('submit')">
+    <TransitionGroup tag="ul" name="line" class="cart-lines">
+      <li v-for="line in lines" :key="line.product.id + line.grind">
+        <img
+          v-if="photoOf(line.product.sku)"
+          :src="photoOf(line.product.sku)"
+          alt=""
+          width="64"
+          height="64"
+        />
+        <div>
+          <strong>{{ line.product.name }}</strong>
+          <small v-if="line.grind" class="cap">{{ grindLabel(line.grind) }}</small>
+          <div class="row">
+            <div class="stepper small">
+              <button
+                type="button"
+                :aria-label="`Tirar um ${line.product.name} do pedido`"
+                @click="$emit('change', line, -1, $event.currentTarget as Element)"
+              >
+                −
+              </button>
+              <span class="num" aria-live="polite">{{ line.quantity }}</span>
+              <button
+                type="button"
+                :aria-label="`Pôr mais um ${line.product.name} no pedido`"
+                @click="$emit('change', line, 1, $event.currentTarget as Element)"
+              >
+                +
+              </button>
+            </div>
+            <span class="num">{{ brl(line.product.priceCents * line.quantity) }}</span>
+          </div>
+        </div>
+      </li>
+    </TransitionGroup>
+    <p class="sum">
+      <span>Total no Pix</span><strong :key="total" class="num pop">{{ brl(total) }}</strong>
+    </p>
+    <label>
+      Nome completo
+      <input v-model.trim="name" required minlength="3" maxlength="100" autocomplete="name" />
+    </label>
+    <label>
+      E-mail
+      <input v-model.trim="email" required type="email" maxlength="200" autocomplete="email" />
+    </label>
+    <button class="primary" :disabled="sending">
+      {{ sending ? 'Criando pedido…' : 'Fazer pedido' }}
+    </button>
+    <small>O Pix aparece na próxima tela.</small>
+  </form>
+</template>

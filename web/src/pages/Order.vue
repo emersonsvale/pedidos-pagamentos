@@ -2,7 +2,6 @@
 import QRCode from 'qrcode';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { api, ApiError, messageOf, type OrderDetail } from '../api';
-import CoffeeCup from '../components/CoffeeCup.vue';
 import OrderInfo from '../components/OrderInfo.vue';
 import { statusLabel } from '../format';
 import { pourOverScreen } from '../scene/pour';
@@ -24,6 +23,9 @@ let timer: number | undefined;
 const payment = computed(() => order.value?.payments[0]);
 const qrCode = computed(() => (payment.value?.status === 'pending' ? payment.value.qrCode : null));
 const waiting = computed(() => order.value?.status === 'awaiting_payment');
+
+const STEPS = ['Pedido feito', 'Pix gerado', 'Pago'];
+const step = computed(() => (order.value?.status === 'paid' ? 2 : qrCode.value ? 1 : 0));
 
 watch(qrCode, async (code) => {
   copied.value = false;
@@ -90,11 +92,17 @@ async function copy() {
 
     <template v-if="order">
       <div class="status" :data-status="order.status">
-        <CoffeeCup
-          :level="order.status === 'paid' ? 1 : qrCode ? 0.45 : 0.12"
-          :dripping="!!qrCode && waiting"
-        />
         <h1 role="status">{{ statusLabel(order.status) }}</h1>
+        <ol v-if="order.status !== 'refunded'" class="steps">
+          <li
+            v-for="(label, i) in STEPS"
+            :key="label"
+            :aria-current="i === step ? 'step' : undefined"
+            :class="{ done: i <= step }"
+          >
+            {{ label }}
+          </li>
+        </ol>
       </div>
       <div class="order">
         <section class="panel" aria-label="Pagamento">

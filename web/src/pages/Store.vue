@@ -1,5 +1,14 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from 'vue';
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  reactive,
+  ref,
+  shallowRef,
+  watch,
+} from 'vue';
 import { useRouter } from 'vue-router';
 import {
   api,
@@ -12,12 +21,16 @@ import {
 } from '../api';
 import heroWide from '../assets/hero/wide.webp';
 import heroTall from '../assets/hero/tall.webp';
-import CoffeeCup from '../components/CoffeeCup.vue';
-import CoffeeRitual from '../components/CoffeeRitual.vue';
+import CartPanel from '../components/CartPanel.vue';
+import ProductDialog from '../components/ProductDialog.vue';
 import ProductCard from '../components/ProductCard.vue';
-import { brl, itemName } from '../format';
+import ProductShowcase from '../components/ProductShowcase.vue';
+import { brl } from '../format';
+import { photoOf } from '../photos';
 import { tossBean } from '../scene/pour';
 import { saveOrder } from '../storage';
+import { trackView } from '../track';
+import type { CartLine } from '../components/CartPanel.vue';
 
 const router = useRouter();
 const products = ref<Product[]>([]);
@@ -25,25 +38,36 @@ const nextCursor = ref<string | null>(null);
 const loading = ref(false);
 const loadError = ref('');
 
-interface Line {
-  product: Product;
-  grind?: Grind;
-  quantity: number;
-}
 /** Uma linha por produto e moagem. */
-const cart = reactive(new Map<string, Line>());
+const cart = reactive(new Map<string, CartLine>());
 const lineKey = (product: Product, grind?: Grind) => `${product.id}:${grind ?? ''}`;
-const quantityOf = (product: Product, grind?: Grind) =>
-  cart.get(lineKey(product, grind))?.quantity ?? 0;
+const quantityOf = (product: Product) =>
+  [...cart.values()].reduce((sum, i) => sum + (i.product.id === product.id ? i.quantity : 0), 0);
+/** Produto com a janela aberta, e o elemento de onde o grão salta ao adicionar. */
+const choosing = shallowRef<{ product: Product; from: Element }>();
+function open(product: Product, from: Element) {
+  choosing.value = { product, from };
+  trackView(product.id);
+}
 const customer = reactive({ name: '', email: '' });
 const sending = ref(false);
 const orderError = ref('');
 
-const cup = ref<HTMLElement>();
-/** Quantos itens já "caíram" na xícara: o nível só sobe quando o grão chega. */
-const landed = ref(0);
+/** Quatro produtos com foto ganham uma tela só deles; os demais ficam na lista. */
+const featured = computed(() => products.value.filter((p) => photoOf(p.sku)).slice(0, 4));
+
+const panel = ref<HTMLElement>();
+const pill = ref<HTMLElement>();
+/** Com o pedido fora da tela, um atalho fixo mostra o total. */
+const panelVisible = ref(false);
+let observer: IntersectionObserver | undefined;
+onMounted(() => {
+  observer = new IntersectionObserver(([e]) => (panelVisible.value = !!e?.isIntersecting));
+  observer.observe(panel.value!);
+});
+onBeforeUnmount(() => observer?.disconnect());
+
 const count = computed(() => [...cart.values()].reduce((sum, i) => sum + i.quantity, 0));
-const level = computed(() => (landed.value ? 1 - 0.72 ** landed.value : 0));
 
 const total = computed(() =>
   [...cart.values()].reduce((sum, i) => sum + i.product.priceCents * i.quantity, 0),
@@ -71,11 +95,14 @@ async function load(reset = false) {
 onMounted(() => load(true));
 
 async function change(product: Product, delta: number, from: Element, grind?: Grind) {
-  const quantity = quantityOf(product, grind) + delta;
+  const quantity = (cart.get(lineKey(product, grind))?.quantity ?? 0) + delta;
   if (quantity <= 0) cart.delete(lineKey(product, grind));
   else cart.set(lineKey(product, grind), { product, grind, quantity: Math.min(quantity, 99) });
-  if (delta > 0 && cup.value) await tossBean(from, cup.value);
-  landed.value = count.value;
+  if (delta <= 0) return;
+  trackView(product.id);
+  await nextTick();
+  const target = panelVisible.value ? panel.value : pill.value;
+  if (target) void tossBean(from, target);
 }
 
 async function submit() {
@@ -112,7 +139,6 @@ async function submit() {
       ['total_mismatch', 'product_unavailable'].includes(error.code)
     ) {
       cart.clear();
-      landed.value = 0;
       await load(true);
       orderError.value = 'Os preços ou produtos mudaram. Atualizamos a lista: monte de novo.';
     }
@@ -153,8 +179,9 @@ async function submit() {
             :key="product.id"
             :style="{ '--order': index }"
             :product="product"
-            :quantity-of="(grind) => quantityOf(product, grind)"
-            @change="(delta, from, grind) => change(product, delta, from, grind)"
+            :quantity="quantityOf(product)"
+            @change="(delta, from) => change(product, delta, from)"
+            @choose="(from) => open(product, from)"
           />
         </ul>
         <button v-if="nextCursor" class="secondary" :disabled="loading" @click="load()">
@@ -162,51 +189,37 @@ async function submit() {
         </button>
       </section>
 
-      <aside id="pedido" class="cart" aria-labelledby="cart-title">
-        <div ref="cup"><CoffeeCup :level="level" /></div>
-        <h2 id="cart-title">Seu pedido</h2>
-        <p v-if="orderError" class="notice error" role="alert">{{ orderError }}</p>
-        <p v-if="!cart.size">A xícara está vazia. Adicione um produto para começar a encher.</p>
-        <form v-else @submit.prevent="submit">
-          <TransitionGroup tag="ul" name="line" class="lines">
-            <li v-for="[key, item] in cart" :key="key">
-              <span>{{ item.quantity }} × {{ itemName(item.product.name, item.grind) }}</span>
-              <span class="num">{{ brl(item.product.priceCents * item.quantity) }}</span>
-            </li>
-          </TransitionGroup>
-          <p class="sum">
-            <span>Total</span><strong :key="total" class="num pop">{{ brl(total) }}</strong>
-          </p>
-          <label>
-            Nome completo
-            <input
-              v-model.trim="customer.name"
-              required
-              minlength="3"
-              maxlength="100"
-              autocomplete="name"
-            />
-          </label>
-          <label>
-            E-mail
-            <input
-              v-model.trim="customer.email"
-              required
-              type="email"
-              maxlength="200"
-              autocomplete="email"
-            />
-          </label>
-          <button class="primary" :disabled="sending">
-            {{ sending ? 'Criando pedido…' : 'Fazer pedido' }}
-          </button>
-        </form>
+      <aside id="pedido" ref="panel" class="cart" aria-labelledby="cart-title">
+        <CartPanel
+          v-model:name="customer.name"
+          v-model:email="customer.email"
+          :lines="[...cart.values()]"
+          :count="count"
+          :total="total"
+          :sending="sending"
+          :error="orderError"
+          @change="(line, delta, from) => change(line.product, delta, from, line.grind)"
+          @submit="submit"
+        />
       </aside>
     </div>
 
-    <CoffeeRitual />
+    <ProductShowcase
+      :products="featured"
+      :quantity-of="quantityOf"
+      @add="(product, from) => change(product, 1, from)"
+      @choose="open"
+    />
 
-    <a v-if="count" class="cart-pill" href="#pedido">
+    <ProductDialog
+      v-if="choosing"
+      :key="choosing.product.id"
+      :product="choosing.product"
+      @add="(quantity, grind) => change(choosing!.product, quantity, choosing!.from, grind)"
+      @close="choosing = undefined"
+    />
+
+    <a v-if="count && !panelVisible" ref="pill" class="cart-pill" href="#pedido">
       Ver pedido, {{ count }} {{ count === 1 ? 'item' : 'itens' }}
       <strong class="num">{{ brl(total) }}</strong>
     </a>

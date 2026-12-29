@@ -1,16 +1,12 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import type { Grind, Product } from '../api';
-import { brl, GRINDS } from '../format';
+import type { Product } from '../api';
+import { brl } from '../format';
 import { photoOf } from '../photos';
 import { reducedMotion } from '../scene/motion';
 
-const props = defineProps<{ product: Product; quantityOf: (grind?: Grind) => number }>();
-const emit = defineEmits<{ change: [delta: number, from: Element, grind?: Grind] }>();
-
-const chosen = ref<Grind>('whole');
-const grind = computed(() => (props.product.grindable ? chosen.value : undefined));
-const quantity = computed(() => props.quantityOf(grind.value));
+const props = defineProps<{ product: Product; quantity: number }>();
+const emit = defineEmits<{ change: [delta: number, from: Element]; choose: [from: Element] }>();
 
 const photo = computed(() => photoOf(props.product.sku));
 const frame = ref<HTMLElement>();
@@ -41,32 +37,35 @@ function change(delta: number, event: MouseEvent) {
       { duration: 520, easing: 'ease-out' },
     );
   }
-  emit('change', delta, event.currentTarget as Element, grind.value);
+  emit('change', delta, event.currentTarget as Element);
 }
 </script>
 
 <template>
   <li class="product" @pointermove="tilt" @pointerleave="rest">
-    <div ref="frame" class="photo">
-      <img
-        v-if="photo"
-        :src="photo"
-        :alt="product.name"
-        width="800"
-        height="800"
-        decoding="async"
-      />
+    <button
+      ref="frame"
+      class="photo"
+      :aria-label="`Ver ${product.name}`"
+      @click="$emit('choose', $event.currentTarget as Element)"
+    >
+      <img v-if="photo" :src="photo" alt="" width="800" height="800" decoding="async" />
       <span v-else aria-hidden="true">{{ product.name.charAt(0) }}</span>
-      <select v-if="product.grindable" v-model="chosen" :aria-label="`Moagem de ${product.name}`">
-        <option v-for="g in GRINDS" :key="g.value" :value="g.value">{{ g.option }}</option>
-      </select>
-    </div>
+    </button>
     <h3>{{ product.name }}</h3>
     <p>{{ product.description }}</p>
     <div class="price">
       <strong>{{ brl(product.priceCents) }}</strong> no Pix
     </div>
-    <div v-if="quantity" class="stepper">
+    <button
+      v-if="product.grindable"
+      class="primary"
+      @click="$emit('choose', $event.currentTarget as Element)"
+    >
+      Escolher moagem<span class="sr"> de {{ product.name }}</span>
+      <span v-if="quantity" class="count num">{{ quantity }}</span>
+    </button>
+    <div v-else-if="quantity" class="stepper">
       <button :aria-label="`Tirar um ${product.name}`" @click="change(-1, $event)">−</button>
       <span class="num" aria-live="polite">{{ quantity }}</span>
       <button :aria-label="`Pôr mais um ${product.name}`" @click="change(1, $event)">+</button>
