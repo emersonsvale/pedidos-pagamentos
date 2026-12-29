@@ -12,9 +12,10 @@ x-app: &app
     ORDER_TOKEN_SECRET: ${ORDER_TOKEN_SECRET:-apenas-local-troque-por-openssl-rand-hex-32}
     ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@example.com}
     ADMIN_PASSWORD: ${ADMIN_PASSWORD:-senha-local-123}
-    PAGSMILE_BASE_URL: ${PAGSMILE_BASE_URL:-http://simulator:4000}
-    PAGSMILE_APP_ID: ${PAGSMILE_APP_ID:-app_simulador}
-    PAGSMILE_SECURITY_KEY: ${PAGSMILE_SECURITY_KEY:-chave_simulador}
+    # Fixos de propósito: o .env local aponta para localhost, que aqui dentro seria outro lugar.
+    PAGSMILE_BASE_URL: http://simulator:4000
+    PAGSMILE_APP_ID: app_simulador
+    PAGSMILE_SECURITY_KEY: chave_simulador
 
 services:
   db:
