@@ -63,10 +63,12 @@ function pouch(color: number, label: number, scale = 1) {
   geometry.computeVertexNormals();
   group.add(mesh(geometry, material(color, 0.38)));
   group.add(mesh(new THREE.BoxGeometry(0.9, 0.72, 0.9), material(label, 0.6), -0.1));
-  const bean = mesh(beanGeometry(20), material(ESPRESSO, 0.35), -0.1, 0, 0.47);
-  bean.scale.setScalar(0.24);
-  bean.rotation.z = 0.6;
-  group.add(bean);
+  for (const side of [1, -1]) {
+    const bean = mesh(beanGeometry(20), material(ESPRESSO, 0.35), -0.1, 0, 0.47 * side);
+    bean.scale.setScalar(0.24);
+    bean.rotation.set(0, side > 0 ? 0 : Math.PI, 0.6);
+    group.add(bean);
+  }
   group.scale.setScalar(scale);
   return group;
 }

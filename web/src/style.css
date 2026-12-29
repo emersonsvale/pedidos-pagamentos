@@ -14,6 +14,9 @@
 * {
   box-sizing: border-box;
 }
+[hidden] {
+  display: none !important;
+}
 html {
   scroll-behavior: smooth;
 }
@@ -475,7 +478,7 @@ small {
   color: var(--white);
 }
 .status[data-status='paid'] h1 {
-  font-size: clamp(2.6rem, 14.5vw, 13rem);
+  font-size: clamp(2rem, 12.5vw, 13rem);
   font-stretch: 140%;
   animation: paid 1.1s 0.5s var(--spring) backwards;
 }
