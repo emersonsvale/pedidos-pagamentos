@@ -1,12 +1,16 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import type { Product } from '../api';
-import { brl } from '../format';
+import type { Grind, Product } from '../api';
+import { brl, GRINDS } from '../format';
 import { photoOf } from '../photos';
 import { reducedMotion } from '../scene/motion';
 
-const props = defineProps<{ product: Product; quantity: number }>();
-const emit = defineEmits<{ change: [delta: number, from: Element] }>();
+const props = defineProps<{ product: Product; quantityOf: (grind?: Grind) => number }>();
+const emit = defineEmits<{ change: [delta: number, from: Element, grind?: Grind] }>();
+
+const chosen = ref<Grind>('whole');
+const grind = computed(() => (props.product.grindable ? chosen.value : undefined));
+const quantity = computed(() => props.quantityOf(grind.value));
 
 const photo = computed(() => photoOf(props.product.sku));
 const frame = ref<HTMLElement>();
@@ -37,7 +41,7 @@ function change(delta: number, event: MouseEvent) {
       { duration: 520, easing: 'ease-out' },
     );
   }
-  emit('change', delta, event.currentTarget as Element);
+  emit('change', delta, event.currentTarget as Element, grind.value);
 }
 </script>
 
@@ -53,6 +57,9 @@ function change(delta: number, event: MouseEvent) {
         decoding="async"
       />
       <span v-else aria-hidden="true">{{ product.name.charAt(0) }}</span>
+      <select v-if="product.grindable" v-model="chosen" :aria-label="`Moagem de ${product.name}`">
+        <option v-for="g in GRINDS" :key="g.value" :value="g.value">{{ g.option }}</option>
+      </select>
     </div>
     <h3>{{ product.name }}</h3>
     <p>{{ product.description }}</p>

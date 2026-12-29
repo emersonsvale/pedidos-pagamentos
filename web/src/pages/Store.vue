@@ -1,12 +1,21 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import { api, ApiError, messageOf, type OrderDetail, type Page, type Product } from '../api';
-import BeanStage from '../components/BeanStage.vue';
+import {
+  api,
+  ApiError,
+  messageOf,
+  type Grind,
+  type OrderDetail,
+  type Page,
+  type Product,
+} from '../api';
+import heroWide from '../assets/hero/wide.webp';
+import heroTall from '../assets/hero/tall.webp';
 import CoffeeCup from '../components/CoffeeCup.vue';
 import CoffeeRitual from '../components/CoffeeRitual.vue';
 import ProductCard from '../components/ProductCard.vue';
-import { brl } from '../format';
+import { brl, itemName } from '../format';
 import { tossBean } from '../scene/pour';
 import { saveOrder } from '../storage';
 
@@ -16,7 +25,16 @@ const nextCursor = ref<string | null>(null);
 const loading = ref(false);
 const loadError = ref('');
 
-const cart = reactive(new Map<string, { product: Product; quantity: number }>());
+interface Line {
+  product: Product;
+  grind?: Grind;
+  quantity: number;
+}
+/** Uma linha por produto e moagem. */
+const cart = reactive(new Map<string, Line>());
+const lineKey = (product: Product, grind?: Grind) => `${product.id}:${grind ?? ''}`;
+const quantityOf = (product: Product, grind?: Grind) =>
+  cart.get(lineKey(product, grind))?.quantity ?? 0;
 const customer = reactive({ name: '', email: '' });
 const sending = ref(false);
 const orderError = ref('');
@@ -52,10 +70,10 @@ async function load(reset = false) {
 }
 onMounted(() => load(true));
 
-async function change(product: Product, delta: number, from: Element) {
-  const quantity = (cart.get(product.id)?.quantity ?? 0) + delta;
-  if (quantity <= 0) cart.delete(product.id);
-  else cart.set(product.id, { product, quantity: Math.min(quantity, 99) });
+async function change(product: Product, delta: number, from: Element, grind?: Grind) {
+  const quantity = quantityOf(product, grind) + delta;
+  if (quantity <= 0) cart.delete(lineKey(product, grind));
+  else cart.set(lineKey(product, grind), { product, grind, quantity: Math.min(quantity, 99) });
   if (delta > 0 && cup.value) await tossBean(from, cup.value);
   landed.value = count.value;
 }
@@ -74,6 +92,7 @@ async function submit() {
           items: [...cart.values()].map((i) => ({
             productId: i.product.id,
             quantity: i.quantity,
+            grind: i.grind,
           })),
           expectedTotalCents: total.value,
         },
@@ -106,12 +125,16 @@ async function submit() {
 <template>
   <div>
     <section class="hero" aria-labelledby="hero-title">
-      <BeanStage />
-      <h1 id="hero-title" aria-label="Torra">
-        <span v-for="(letter, index) in 'TORRA'" :key="index" aria-hidden="true">{{ letter }}</span>
-      </h1>
+      <picture>
+        <source media="(max-width: 48rem) and (orientation: portrait)" :srcset="heroTall" />
+        <img :src="heroWide" alt="" fetchpriority="high" />
+      </picture>
       <div class="hero-copy">
-        <p>Café especial e tudo para preparar em casa. Sem cadastro, pago no Pix.</p>
+        <h1 id="hero-title">
+          <span>Café bom</span> <span>começa no</span> <span>grão certo</span>
+        </h1>
+        <p>Escolha o café e a moagem. Sem cadastro, pago no Pix.</p>
+        <a class="button primary" href="#produtos">Escolher meu café</a>
       </div>
     </section>
 
@@ -130,8 +153,8 @@ async function submit() {
             :key="product.id"
             :style="{ '--order': index }"
             :product="product"
-            :quantity="cart.get(product.id)?.quantity ?? 0"
-            @change="(delta, from) => change(product, delta, from)"
+            :quantity-of="(grind) => quantityOf(product, grind)"
+            @change="(delta, from, grind) => change(product, delta, from, grind)"
           />
         </ul>
         <button v-if="nextCursor" class="secondary" :disabled="loading" @click="load()">
@@ -146,8 +169,8 @@ async function submit() {
         <p v-if="!cart.size">A xícara está vazia. Adicione um produto para começar a encher.</p>
         <form v-else @submit.prevent="submit">
           <TransitionGroup tag="ul" name="line" class="lines">
-            <li v-for="item in cart.values()" :key="item.product.id">
-              <span>{{ item.quantity }} × {{ item.product.name }}</span>
+            <li v-for="[key, item] in cart" :key="key">
+              <span>{{ item.quantity }} × {{ itemName(item.product.name, item.grind) }}</span>
               <span class="num">{{ brl(item.product.priceCents * item.quantity) }}</span>
             </li>
           </TransitionGroup>

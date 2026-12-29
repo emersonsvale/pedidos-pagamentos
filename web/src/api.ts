@@ -4,8 +4,10 @@ export interface Product {
   name: string;
   description: string;
   priceCents: number;
+  grindable: boolean;
   active: boolean;
 }
+export type Grind = 'whole' | 'fine' | 'medium' | 'coarse';
 export interface OrderSummary {
   id: string;
   customerName: string;
@@ -22,7 +24,13 @@ export interface Payment {
   payUrl: string | null;
 }
 export interface OrderDetail extends OrderSummary {
-  items: { productId: string; name: string; unitPriceCents: number; quantity: number }[];
+  items: {
+    productId: string;
+    name: string;
+    grind: Grind | null;
+    unitPriceCents: number;
+    quantity: number;
+  }[];
   payments: Payment[];
   history: {
     type: string;

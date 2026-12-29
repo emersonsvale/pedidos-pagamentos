@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { OrderDetail } from '../api';
-import { brl, eventLabel, sourceLabel, when } from '../format';
+import { brl, eventLabel, itemName, sourceLabel, when } from '../format';
 
 defineProps<{ order: OrderDetail }>();
 </script>
@@ -8,8 +8,8 @@ defineProps<{ order: OrderDetail }>();
 <template>
   <h3>Itens</h3>
   <ul class="lines">
-    <li v-for="item in order.items" :key="item.productId">
-      <span>{{ item.quantity }} × {{ item.name }}</span>
+    <li v-for="item in order.items" :key="item.productId + item.grind">
+      <span>{{ item.quantity }} × {{ itemName(item.name, item.grind) }}</span>
       <span class="num">{{ brl(item.unitPriceCents * item.quantity) }}</span>
     </li>
     <li class="total">

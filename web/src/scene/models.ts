@@ -98,46 +98,6 @@ export const beanMaterial = () =>
     clearcoatRoughness: 0.42,
   });
 
-/** Fruto maduro do café, com a coroa na ponta e a pele que vai do vermelho ao vinho. */
-export function cherryGeometry(): THREE.BufferGeometry {
-  const geometry = new THREE.SphereGeometry(0.8, 40, 40);
-  const position = geometry.attributes.position!;
-  const colors = new Float32Array(position.count * 3);
-  const red = new THREE.Color(0xb3101f);
-  const wine = new THREE.Color(0x4a0613);
-  const orange = new THREE.Color(0xd9481c);
-  const crown = new THREE.Color(0x3a1d10);
-  const color = new THREE.Color();
-  for (let i = 0; i < position.count; i++) {
-    const x = position.getX(i);
-    const y = position.getY(i);
-    const z = position.getZ(i);
-    const around = Math.hypot(x, z);
-    const dent = y > 0 ? Math.exp(-((around / 0.12) ** 2)) * 0.12 : 0;
-    const rim = y > 0 ? Math.exp(-(((around - 0.17) / 0.05) ** 2)) * 0.035 : 0;
-    const swell = 1 + (fractal(x * 2 + 4, z * 2 + y + 4, 64, 3, 23) - 0.5) * 0.07;
-    position.setXYZ(i, x * swell, y * 1.12 * swell - dent + rim, z * swell);
-    const patch = fractal(x * 2 + 8, z * 2 + y * 2 + 8, 64, 4, 27);
-    color.copy(red).lerp(wine, smooth(0.5, 0.78, patch) * 0.75);
-    color.lerp(orange, smooth(0.42, 0.2, patch) * 0.6);
-    if (y > 0) color.lerp(crown, smooth(0.2, 0.1, around));
-    colors.set([color.r, color.g, color.b], i * 3);
-  }
-  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  geometry.computeVertexNormals();
-  return geometry;
-}
-
-export const cherryMaterial = () =>
-  new THREE.MeshPhysicalMaterial({
-    vertexColors: true,
-    roughness: 0.42,
-    bumpMap: softBumps(24, 5),
-    bumpScale: 0.35,
-    clearcoat: 0.55,
-    clearcoatRoughness: 0.22,
-  });
-
 function mesh(geometry: THREE.BufferGeometry, material: THREE.Material, y = 0, x = 0, z = 0) {
   const result = new THREE.Mesh(geometry, material);
   result.position.set(x, y, z);

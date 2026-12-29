@@ -25,7 +25,15 @@ const selected = ref<OrderDetail>();
 
 const products = ref<Product[]>([]);
 const productsCursor = ref<string | null>(null);
-const emptyForm = { id: '', sku: '', name: '', description: '', price: '', active: true };
+const emptyForm = {
+  id: '',
+  sku: '',
+  name: '',
+  description: '',
+  price: '',
+  grindable: false,
+  active: true,
+};
 const form = reactive({ ...emptyForm });
 
 /** Executa uma ação mostrando o andamento e o erro; sessão vencida volta para o login. */
@@ -238,6 +246,9 @@ async function save() {
           <label
             >Descrição <textarea v-model.trim="form.description" rows="3" maxlength="500" />
           </label>
+          <label class="check"
+            ><input v-model="form.grindable" type="checkbox" /> Cliente escolhe a moagem</label
+          >
           <label class="check"
             ><input v-model="form.active" type="checkbox" /> À venda na loja</label
           >
