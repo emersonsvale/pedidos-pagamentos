@@ -12,6 +12,7 @@ import type { Db } from '../db/pool.js';
 import { AppError } from '../domain/errors.js';
 import type { PaymentService } from '../payments/service.js';
 import { adminRoutes } from './admin-routes.js';
+import { healthRoutes } from './health.js';
 import { publicRoutes } from './public-routes.js';
 import { webhookRoutes } from './webhook-routes.js';
 
@@ -78,17 +79,7 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
   await app.register(cookie);
   await app.register(rateLimit, { max: 300, timeWindow: '1 minute' });
 
-  app.get('/health/live', { logLevel: 'warn' }, async () => ({ status: 'ok' }));
-  app.get('/health/ready', { logLevel: 'warn' }, async (request, reply) => {
-    try {
-      await db.query('SELECT 1');
-      return { status: 'ok' };
-    } catch (err) {
-      request.log.error({ err }, 'banco indisponível');
-      return reply.status(503).send({ status: 'unavailable' });
-    }
-  });
-
+  await app.register(healthRoutes(db), { prefix: '/health' });
   await app.register(publicRoutes(deps), { prefix: '/api' });
   await app.register(adminRoutes(deps), { prefix: '/api/admin' });
   await app.register(webhookRoutes(deps), { prefix: '/webhooks' });

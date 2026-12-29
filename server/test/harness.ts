@@ -78,13 +78,13 @@ export async function createHarness() {
     });
   };
 
-  const product = (priceCents = 3490, grindable = false): Promise<Product> =>
+  const product = (priceCents = 3490, coffees: string[] = []): Promise<Product> =>
     createProduct(db, {
       sku: `T-${randomUUID().toUpperCase()}`,
       name: 'Produto de teste',
       description: '',
       priceCents,
-      grindable,
+      coffees,
       active: true,
     });
 
@@ -140,7 +140,8 @@ export async function createHarness() {
       simulator.failures.length = 0;
       simulator.payCalls = 0;
       await db.query(`TRUNCATE products, orders, order_items, payments, order_events,
-        webhook_inbox, admin_sessions, product_views RESTART IDENTITY`);
+        webhook_inbox, admin_sessions, product_views,
+        outbox, fulfillments RESTART IDENTITY`);
     },
     close: async () => {
       await app.close();

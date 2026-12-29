@@ -19,6 +19,9 @@ const schema = z.object({
   PAGSMILE_APP_ID: z.string().min(1).max(32),
   PAGSMILE_SECURITY_KEY: z.string().min(1),
   PAGSMILE_TIMEOUT_MS: z.coerce.number().int().min(100).max(30000).default(8000),
+  RABBITMQ_URL: z.url({ protocol: /^amqps?$/ }).default('amqp://guest:guest@localhost:5672'),
+  /** all roda tudo no mesmo processo; api e worker dividem o trabalho em dois. */
+  PROCESS_ROLE: z.enum(['all', 'api', 'worker']).default('all'),
   WORKER_INTERVAL_MS: z.coerce.number().int().min(100).default(2000),
 });
 

@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { transaction, type Db, type Queryable } from '../db/pool.js';
+import { enqueue } from '../messaging/outbox.js';
 import { AppError, notFound } from './errors.js';
 import { decodeCursor, toPage, type Page } from './pagination.js';
 import type { PaymentStatus } from './payment-status.js';
@@ -92,6 +93,13 @@ export interface OrderEvent {
   correlationId: string;
 }
 
+const MESSAGES = {
+  awaiting_payment: 'order.created',
+  paid: 'order.paid',
+  refunded: 'order.refunded',
+} as const satisfies Record<OrderStatus, string>;
+
+/** Toda mudança de situação do pedido passa por aqui, e por isso também sai para a fila. */
 export async function recordEvent(db: Queryable, e: OrderEvent): Promise<void> {
   await db.query(
     `INSERT INTO order_events
@@ -99,6 +107,13 @@ export async function recordEvent(db: Queryable, e: OrderEvent): Promise<void> {
      VALUES ($1, $2, $3, $4, $5, $6, $7)`,
     [e.orderId, e.paymentId, e.type, e.from, e.to, e.source, e.correlationId],
   );
+  if (e.type === 'order_status') {
+    await enqueue(db, {
+      type: MESSAGES[e.to as OrderStatus],
+      orderId: e.orderId,
+      correlationId: e.correlationId,
+    });
+  }
 }
 
 function hashRequest(input: OrderInput): string {
