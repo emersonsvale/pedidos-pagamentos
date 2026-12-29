@@ -10,11 +10,13 @@ O cliente da Pagsmile classifica toda falha em três tipos:
 
 | Tipo        | Quando                                                    | O que acontece                                          |
 | ----------- | --------------------------------------------------------- | ------------------------------------------------------- |
-| `rejected`  | Recusa definitiva (4xx, exceto 408 e 429)                 | Cobrança vira `failed`; o comprador pode tentar de novo |
+| `rejected`  | Recusa de negócio (40002) ou 4xx, exceto 408 e 429        | Cobrança vira `failed`; o comprador pode tentar de novo |
 | `duplicate` | O provedor já tem esse `out_trade_no`                     | Veja abaixo                                             |
 | `unknown`   | Timeout, rede, 5xx, 408, 429 ou resposta fora do contrato | Cobrança vira `uncertain`                               |
 
 Na dúvida, o tipo é `unknown`. Uma resposta que não reconhecemos nunca conta como recusa.
+
+A recusa de negócio chega com HTTP 200 no sandbox, embora a documentação mostre 400. Por isso o código do corpo vale mais que o status HTTP.
 
 **Saída do estado incerto.** O comprador tenta de novo com o mesmo `out_trade_no`:
 

@@ -12,6 +12,7 @@ Uma aplicação e um banco, com fronteiras por pasta:
 - `payments` depende da interface `PaymentProvider`, com dois métodos: criar cobrança e consultar estado. `PagsmileProvider` é a única classe que conhece os nomes, status e erros deles.
 - `http` valida a entrada, autentica e traduz erros.
 - `worker` chama o mesmo serviço de pagamentos que a API.
+- `messaging` publica o que aconteceu com o pedido e consome a fila de separação.
 
 O SQL é escrito à mão. As garantias deste sistema estão em índices parciais, `FOR UPDATE` e `SKIP LOCKED`, e quem revisa precisa ver isso no código.
 
@@ -22,4 +23,4 @@ O SQL é escrito à mão. As garantias deste sistema estão em índices parciais
 
 ## Consequências
 
-Trocar de provedor é escrever outra classe com dois métodos e outra rota de notificação. API e worker crescem juntos até serem separados, o que o [ADR 6](0006-assincrono-e-evolucao.md) prevê.
+Trocar de provedor é escrever outra classe com dois métodos e outra rota de notificação. API e worker são o mesmo programa. `PROCESS_ROLE` decide se rodam juntos, como no Compose, ou em processos separados que escalam à parte, como no Kubernetes.

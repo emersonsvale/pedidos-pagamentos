@@ -44,6 +44,18 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Product' }
         '404': { $ref: '#/components/responses/Error' }
+  /api/products/{id}/views:
+    post:
+      tags: [Loja]
+      operationId: countProductView
+      summary: Soma um acesso ao produto
+      description: Guarda só o total por dia. Produto inexistente é ignorado.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '204': { description: Contado }
+        '400': { $ref: '#/components/responses/Error' }
   /api/orders:
     post:
       tags: [Loja]
@@ -73,7 +85,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
         '422':
-          description: '`product_unavailable` ou `total_too_high`'
+          description: '`product_unavailable`, `invalid_grind` ou `total_too_high`'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -181,6 +193,49 @@ paths:
                 properties:
                   email: { type: string }
         '401': { $ref: '#/components/responses/Error' }
+  /api/admin/overview:
+    get:
+      tags: [Admin]
+      operationId: adminOverview
+      summary: Faturamento, mais e menos vendidos e mais acessados
+      description: Só pedidos pagos contam como venda. O dia vira à meia-noite de Brasília.
+      parameters:
+        - name: days
+          in: query
+          schema: { type: string, enum: ['7', '30', '90'], default: '30' }
+      responses:
+        '200':
+          description: Resumo do período
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Overview' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+  /api/admin/customers:
+    get:
+      tags: [Admin]
+      operationId: adminListCustomers
+      summary: Clientes, agrupados pelo e-mail do pedido
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - name: search
+          in: query
+          description: Parte do nome ou do e-mail
+          schema: { type: string, maxLength: 100 }
+      responses:
+        '200':
+          description: Página de clientes
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Customer' }
+                  nextCursor: { type: [string, 'null'] }
+        '401': { $ref: '#/components/responses/Error' }
   /api/admin/orders:
     get:
       tags: [Admin]
@@ -192,6 +247,10 @@ paths:
         - name: status
           in: query
           schema: { $ref: '#/components/schemas/OrderStatus' }
+        - name: email
+          in: query
+          description: Pedidos de um cliente
+          schema: { type: string, maxLength: 200 }
       responses:
         '200':
           description: Página de pedidos
@@ -388,6 +447,13 @@ components:
         name: { type: string, minLength: 2, maxLength: 120 }
         description: { type: string, maxLength: 500, default: '' }
         priceCents: { type: integer, minimum: 100, maximum: 5000000 }
+        coffees:
+          type: array
+          maxItems: 8
+          uniqueItems: true
+          default: []
+          description: Cafés que vêm no produto. Vazio quando ele não tem moagem.
+          items: { type: string, minLength: 2, maxLength: 60 }
         active: { type: boolean, default: true }
     Product:
       allOf:
@@ -413,7 +479,13 @@ components:
           additionalProperties: false
           required: [name, email]
           properties:
-            name: { type: string, minLength: 3, maxLength: 100 }
+            name:
+              {
+                type: string,
+                minLength: 3,
+                maxLength: 100,
+                description: Só letras e pontuação de nome,
+              }
             email: { type: string, format: email, maxLength: 200 }
         items:
           type: array
@@ -426,9 +498,59 @@ components:
             properties:
               productId: { type: string, format: uuid }
               quantity: { type: integer, minimum: 1, maximum: 99 }
+              grinds:
+                type: array
+                maxItems: 8
+                default: []
+                description: Uma moagem para cada item de `coffees` do produto, na mesma ordem.
+                items: { $ref: '#/components/schemas/Grind' }
         expectedTotalCents:
           type: integer
           description: Total mostrado ao comprador. Só é comparado com o calculado no servidor.
+    Customer:
+      type: object
+      properties:
+        id: { type: string, format: uuid, description: Id do último pedido }
+        name: { type: string }
+        email: { type: string }
+        orders: { type: integer }
+        paidCents: { type: integer }
+        lastOrderAt: { type: string, format: date-time }
+    Grind:
+      type: string
+      enum: [whole, coarse, medium, fine]
+      description: Em grão, grossa, média ou fina
+    Totals:
+      type: object
+      properties:
+        revenueCents: { type: integer }
+        paidOrders: { type: integer }
+        orders: { type: integer }
+    ProductStats:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        sku: { type: string }
+        name: { type: string }
+        sold: { type: integer }
+        revenueCents: { type: integer }
+        views: { type: integer }
+    Overview:
+      type: object
+      properties:
+        current: { $ref: '#/components/schemas/Totals' }
+        previous: { $ref: '#/components/schemas/Totals' }
+        daily:
+          type: array
+          items:
+            type: object
+            properties:
+              day: { type: string, format: date }
+              revenueCents: { type: integer }
+              paidOrders: { type: integer }
+        bestSellers: { type: array, items: { $ref: '#/components/schemas/ProductStats' } }
+        worstSellers: { type: array, items: { $ref: '#/components/schemas/ProductStats' } }
+        mostViewed: { type: array, items: { $ref: '#/components/schemas/ProductStats' } }
     OrderStatus:
       type: string
       enum: [awaiting_payment, paid, refunded]
@@ -456,6 +578,13 @@ components:
                   name: { type: string }
                   unitPriceCents: { type: integer }
                   quantity: { type: integer }
+                  coffees:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        name: { type: string }
+                        grind: { $ref: '#/components/schemas/Grind' }
             payments:
               type: array
               items:

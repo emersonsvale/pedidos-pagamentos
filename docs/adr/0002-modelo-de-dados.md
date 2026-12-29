@@ -10,6 +10,12 @@
 
 **`order_events` registra cada mudança**, com origem (API, notificação, reconciliação) e o id de correlação que aparece nos logs.
 
+**A moagem é uma lista, na ordem dos cafés do produto.** `products.coffees` diz quais cafés vêm no produto: vazio para uma caneca, um para o pacote, quatro para o kit. `order_items` copia essa lista e guarda uma moagem para cada café. Um `CHECK` exige o mesmo tamanho nas duas. O mesmo produto em duas moagens são duas linhas. Uma tabela filha traria mais uma junção em toda leitura para uma lista curta que nunca é consultada sozinha.
+
+**Acesso a produto é somado por dia**, sem identificar ninguém. Responde "o que mais olham" e não cresce com o tráfego.
+
+**Cliente é o e-mail do pedido.** A loja não tem cadastro, então a lista de clientes do admin é um agrupamento de `orders`, e não uma tabela a manter em dia.
+
 ### Índices e para que servem
 
 | Índice                                      | Consulta ou garantia                                         |
@@ -21,6 +27,8 @@
 | `products_active_page_idx`                  | Vitrine, só com produtos ativos                              |
 | `payments_next_check_idx`                   | Parcial: cobranças que o worker precisa conferir             |
 | `webhook_inbox_pending_idx`                 | Parcial: notificações ainda não processadas                  |
+| `orders_customer_idx`                       | Clientes do admin e pedidos de um cliente                    |
+| `product_views_day_idx`                     | Mais acessados no período                                    |
 
 Os parciais ficam pequenos mesmo com muitos pedidos, porque cobrança encerrada sai do índice.
 

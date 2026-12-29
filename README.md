@@ -12,8 +12,9 @@ docker compose up --build
 
 - Loja: http://localhost:3000
 - Admin: http://localhost:3000/admin, com `admin@example.com` e `senha-local-123` (só para uso local)
+- Filas no RabbitMQ: http://localhost:15672, com `app` e `app`
 
-O Compose sobe PostgreSQL, migrações, produtos de exemplo, a aplicação e um **simulador da Pagsmile**, para testar tudo sem credenciais. Na página do pedido, "Abrir página de pagamento" leva ao simulador, onde dá para pagar, expirar ou reembolsar a cobrança. CPF de teste publicado pela Pagsmile: `110.323.418-82`.
+O Compose sobe PostgreSQL, RabbitMQ, migrações, produtos e pedidos de exemplo, a aplicação e um **simulador da Pagsmile**, para testar tudo sem credenciais. Na página do pedido, "Abrir página de pagamento" leva ao simulador, onde dá para pagar, expirar ou reembolsar a cobrança. CPF de teste publicado pela Pagsmile: `110.323.418-82`.
 
 ## Stack
 
@@ -21,14 +22,15 @@ O Compose sobe PostgreSQL, migrações, produtos de exemplo, a aplicação e um 
 | -------------- | ------------------------------------------------------------------- |
 | API e worker   | Node 22, TypeScript, Fastify 5, Zod 4                               |
 | Banco          | PostgreSQL 16, SQL direto com `pg`, migrações em arquivos `.sql`    |
-| Front-end      | Vue 3, Vite, three.js                                               |
+| Mensageria     | RabbitMQ 4, com caixa de saída (outbox) no PostgreSQL               |
+| Front-end      | Vue 3, Vite, Lenis (rolagem suave)                                  |
 | Pagamento      | Pagsmile, Pix (`/trade/pay`, `/trade/query` e notificação assinada) |
-| Testes         | Vitest contra um PostgreSQL real e o simulador, sem mocks de banco  |
-| Infraestrutura | Docker, Docker Compose, GitHub Actions                              |
+| Testes         | Vitest contra PostgreSQL e RabbitMQ reais e o simulador             |
+| Infraestrutura | Docker, Docker Compose, Kubernetes, Terraform (AWS), GitHub Actions |
 
 ## Arquitetura
 
-Um processo Node serve a API, o front-end compilado e o worker. O PostgreSQL é a única dependência com estado.
+Um programa só, que roda inteiro em um processo ou dividido em API e worker (`PROCESS_ROLE`). O PostgreSQL guarda a verdade; o RabbitMQ leva a notícia de um pedido pago para quem precisa agir sobre ele. Com o RabbitMQ fora do ar, a loja continua vendendo.
 
 ```mermaid
 flowchart LR
@@ -43,6 +45,10 @@ flowchart LR
   P -->|consulta estado| G
   D --> DB[(PostgreSQL)]
   P --> DB
+  P -->|mesma transação| O[(outbox)]
+  O -->|publica e espera confirmação| Q{{RabbitMQ}}
+  Q -->|order.paid, order.refunded| F[Separação do pedido]
+  F --> DB
 ```
 
 | Pasta                  | Responsabilidade                                                         |
@@ -50,9 +56,12 @@ flowchart LR
 | `server/src/domain`    | Regras de produto, pedido, dinheiro, CPF e transições de cobrança        |
 | `server/src/payments`  | Contrato do provedor, cliente Pagsmile, assinatura e serviço de cobrança |
 | `server/src/worker`    | Processa notificações e reconcilia cobranças em aberto                   |
+| `server/src/messaging` | Caixa de saída, conexão com o RabbitMQ e fila de separação               |
 | `server/src/http`      | Rotas, validação de entrada, autenticação e formato dos erros            |
 | `server/src/simulator` | Imitação local da Pagsmile, usada no Compose e nos testes                |
 | `web/src`              | Loja, acompanhamento do pedido e admin                                   |
+| `infra/k8s`            | Manifestos Kubernetes, para teste local e produção                       |
+| `infra/terraform`      | Rede, EKS, RDS, Amazon MQ, segredos e permissões na AWS                  |
 
 ### Decisões (ADRs)
 
@@ -61,7 +70,7 @@ flowchart LR
 3. [Pedidos e cobranças sem duplicidade](docs/adr/0003-idempotencia.md)
 4. [Timeout, indisponibilidade e estados incertos](docs/adr/0004-falhas-do-provedor.md)
 5. [Notificação avisa, consulta confirma](docs/adr/0005-notificacoes.md)
-6. [O que é assíncrono hoje e quando entra mensageria](docs/adr/0006-assincrono-e-evolucao.md)
+6. [Mensageria com RabbitMQ e quando entraria o Kafka](docs/adr/0006-assincrono-e-evolucao.md)
 7. [Acesso do comprador, do admin e dados pessoais](docs/adr/0007-acesso-e-dados-pessoais.md)
 
 ### Modelo de dados
@@ -73,6 +82,14 @@ erDiagram
   orders ||--o{ payments : "tentativas de"
   orders ||--o{ order_events : historico
   payments ||--o{ order_events : "origina"
+  orders ||--o| fulfillments : separacao
+  orders ||--o{ outbox : "eventos a publicar"
+  products ||--o{ product_views : "acessos por dia"
+  order_items {
+    int unit_price_cents
+    text_array coffees
+    text_array grinds
+  }
   orders {
     uuid idempotency_key UK
     text request_hash
@@ -92,11 +109,11 @@ erDiagram
   }
 ```
 
-Valores são inteiros em centavos. Nome e preço do item são copiados para o pedido. Detalhes e índices no [ADR 2](docs/adr/0002-modelo-de-dados.md).
+Valores são inteiros em centavos. Nome, preço e cafés do item são copiados para o pedido, com a moagem de cada café. Detalhes e índices no [ADR 2](docs/adr/0002-modelo-de-dados.md).
 
 ## Desenvolvimento sem Docker
 
-Precisa de Node 22 e PostgreSQL 16, com os bancos `pedidos` e `pedidos_test` criados.
+Precisa de Node 22, PostgreSQL 16 com os bancos `pedidos` e `pedidos_test`, e RabbitMQ 4 (`docker run -p 5672:5672 rabbitmq:4-alpine`).
 
 ```bash
 npm ci
@@ -114,6 +131,8 @@ A aplicação valida as variáveis ao iniciar e para com o nome da que estiver e
 | Variável                                   | Para quê                                                           |
 | ------------------------------------------ | ------------------------------------------------------------------ |
 | `DATABASE_URL`                             | Conexão com o PostgreSQL                                           |
+| `RABBITMQ_URL`                             | Conexão com o RabbitMQ                                             |
+| `PROCESS_ROLE`                             | `all` (padrão), `api` ou `worker`                                  |
 | `PUBLIC_URL`                               | Endereço público da API, usado na `notify_url` enviada ao provedor |
 | `ORDER_TOKEN_SECRET`                       | Assina o token de acesso ao pedido (mínimo de 32 caracteres)       |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD`            | Acesso administrativo                                              |
@@ -122,7 +141,9 @@ A aplicação valida as variáveis ao iniciar e para com o nome da que estiver e
 | `PAGSMILE_TIMEOUT_MS`                      | Espera máxima por resposta do provedor (padrão 8000)               |
 | `WORKER_INTERVAL_MS`                       | Intervalo do worker (padrão 2000)                                  |
 | `COOKIE_SECURE`                            | `true` em produção: cookie só por HTTPS e cabeçalho HSTS           |
-| `TRUST_PROXY`                              | `true` atrás de um proxy confiável, para limitar pelo IP real      |
+| `TRUST_PROXY`                              | Quantos proxies confiáveis há na frente, para limitar pelo IP real |
+| `DEMO_ORDERS`                              | `true` cria pedidos inventados no `npm run seed`                   |
+| `VITE_WHATSAPP_NUMBER`                     | Número do botão de WhatsApp, lido no build do front-end            |
 | `PORT`, `LOG_LEVEL`, `NODE_ENV`            | Execução                                                           |
 
 ### Testes e verificações
@@ -135,18 +156,19 @@ npm run typecheck
 npm run build
 ```
 
-São 42 testes de integração e de regra. Os casos do enunciado estão em:
+São 55 testes de integração e de regra. Os casos do enunciado estão em:
 
-| Caso                                      | Arquivo                        |
-| ----------------------------------------- | ------------------------------ |
-| Pedido válido e valores adulterados       | `server/test/orders.test.ts`   |
-| Pedido repetido e simultâneo              | `server/test/orders.test.ts`   |
-| Cobrança repetida e cliques simultâneos   | `server/test/payments.test.ts` |
-| Confirmação válida e notificação inválida | `server/test/payments.test.ts` |
-| Timeout, erro 500 e provedor fora do ar   | `server/test/payments.test.ts` |
-| Rotas administrativas sem sessão          | `server/test/admin.test.ts`    |
+| Caso                                      | Arquivo                         |
+| ----------------------------------------- | ------------------------------- |
+| Pedido válido e valores adulterados       | `server/test/orders.test.ts`    |
+| Pedido repetido e simultâneo              | `server/test/orders.test.ts`    |
+| Cobrança repetida e cliques simultâneos   | `server/test/payments.test.ts`  |
+| Confirmação válida e notificação inválida | `server/test/payments.test.ts`  |
+| Timeout, erro 500 e provedor fora do ar   | `server/test/payments.test.ts`  |
+| Rotas administrativas sem sessão          | `server/test/admin.test.ts`     |
+| Mensagem repetida, broker fora do ar, DLQ | `server/test/messaging.test.ts` |
 
-O CI (`.github/workflows/ci.yml`) instala, audita dependências, roda lint, tipos, testes e build, e depois sobe o Compose e confere a saúde da aplicação.
+O CI (`.github/workflows/ci.yml`) instala, audita dependências, roda lint, tipos, testes e build, e depois sobe a aplicação pelo Compose e em um cluster Kubernetes descartável. O Terraform é formatado e validado.
 
 ### Migrações
 
@@ -166,23 +188,39 @@ A API está descrita em [docs/openapi.yaml](docs/openapi.yaml). Erros seguem sem
 
 ## Deploy
 
-A estratégia completa, com segredos, logs, rollback e backup, está em [docs/deploy.md](docs/deploy.md). Não há ambiente publicado.
+A estratégia completa, com segredos, logs, rollback e backup, está em [docs/deploy.md](docs/deploy.md). O Terraform cria a infraestrutura na AWS e o Kubernetes roda a aplicação. Nada foi criado na AWS: o Terraform passou por `validate`, não por `apply`.
+
+Para experimentar em um cluster local, com [kind](https://kind.sigs.k8s.io):
+
+```bash
+kind create cluster
+docker build -t pedidos-pagamentos:local . && kind load docker-image pedidos-pagamentos:local
+infra/k8s/deploy.sh local
+kubectl port-forward -n pedidos svc/simulator 4000 &
+kubectl port-forward -n pedidos svc/api 3000:80
+```
+
+`compose.production.yaml` serve para uma demonstração pública em um servidor só.
 
 ## Limitações conhecidas
 
-- **A integração não foi exercitada no sandbox real da Pagsmile.** Foi escrita pela documentação pública e testada contra o simulador deste repositório. Falta confirmar o fuso do campo `timestamp` (usamos UTC) e o código devolvido para uma cobrança inexistente.
+- **Nenhuma cobrança foi aprovada no sandbox real da Pagsmile.** A credencial própria depende de contato comercial com eles. Em 29/12/2026, este cliente chamou o sandbox com a credencial de exemplo da documentação: o servidor respondeu, mas recusou o Pix com `trade-type-restricted`. O teste serviu para corrigir o código, porque a recusa chega com HTTP 200 e não com 400, e para confirmar o `not-exist` de uma cobrança inexistente. O ciclo completo foi testado com o simulador deste repositório. Falta confirmar o fuso do campo `timestamp` (usamos UTC).
 - Reembolso feito no painel do provedor só é percebido pela notificação. Reembolso parcial aparece como reembolso total.
 - Um segundo pagamento no mesmo pedido fica sinalizado no histórico, mas a devolução é manual.
 - Existe um único administrador, definido por variável de ambiente, sem segundo fator.
 - O limite de requisições fica na memória de cada instância.
+- A separação do pedido é um registro no banco: mostra o consumo da fila, mas não fala com um estoque de verdade.
+- O número do WhatsApp é fictício.
 - Não há controle de estoque, frete nem envio de e-mail. O comprador acessa o pedido pelo navegador em que comprou.
 - Produto cadastrado no admin aparece sem foto: as imagens ficam no front-end, ligadas pelo SKU.
 
 ## Acessibilidade e interface
 
-Produto, preço e botão de compra aparecem na primeira tela. O pedido é montado ao lado, sem cadastro e sem página de carrinho, e a cena animada fica depois dos produtos, para não atrasar quem veio comprar.
+A foto de abertura ocupa a tela inteira, com o botão que leva aos produtos. "Escolher moagem" abre uma janela com a moagem e a quantidade; no kit, cada café tem a sua. O pedido é montado ao lado, sem cadastro e sem página de carrinho.
 
-A loja funciona sem WebGL e respeita "reduzir movimento": nesse modo as cenas 3D não animam e os textos aparecem em sequência normal. Animações são decorativas e ficam fora da leitura de tela. As texturas 3D são geradas no navegador, e o three.js só é baixado depois do conteúdo.
+Todo campo tem máscara ou limite, e o servidor valida tudo de novo. O painel administrativo é um ambiente à parte, com pedidos, produtos, clientes, faturamento e os produtos mais vendidos, menos vendidos e mais acessados.
+
+A loja respeita "reduzir movimento": nesse modo não há rolagem suave nem paralaxe. Janelas prendem o foco e fecham com Esc, e erros são anunciados ao leitor de tela.
 
 ## Uso de inteligência artificial
 
@@ -191,4 +229,4 @@ Este projeto foi desenvolvido com IA como ferramenta principal de execução.
 - **Ferramentas:** Claude (Anthropic) para código, testes e documentação; Gemini (Google) para as fotos dos produtos.
 - **Etapas:** leitura do enunciado e da documentação da Pagsmile, desenho da arquitetura, implementação, testes, infraestrutura, interface e redação dos documentos.
 - **Direção:** o objetivo, a identidade visual e as rodadas de revisão da interface seguiram o meu direcionamento.
-- **Validação:** 42 testes automatizados contra PostgreSQL real, incluindo concorrência e falhas do provedor; compra completa no navegador e pelo Compose. O teste de cliques simultâneos revelou um deadlock entre pedido e cobrança, corrigido com uma ordem única de travas (veja o ADR 3).
+- **Validação:** 55 testes automatizados contra PostgreSQL e RabbitMQ reais, incluindo concorrência e falhas do provedor; compra completa pelo Compose e em um cluster Kubernetes local. O teste de cliques simultâneos revelou um deadlock entre pedido e cobrança, corrigido com uma ordem única de travas (veja o ADR 3).
