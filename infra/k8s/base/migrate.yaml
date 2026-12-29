@@ -13,6 +13,7 @@ spec:
       labels: { app: migrate }
     spec:
       serviceAccountName: pedidos
+      enableServiceLinks: false
       restartPolicy: Never
       securityContext:
         runAsNonRoot: true

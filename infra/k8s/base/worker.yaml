@@ -13,6 +13,7 @@ spec:
       labels: { app: worker }
     spec:
       serviceAccountName: pedidos
+      enableServiceLinks: false
       # Maior que o tempo limite do provedor, para terminar a consulta em andamento.
       terminationGracePeriodSeconds: 45
       securityContext:

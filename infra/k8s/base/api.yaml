@@ -13,6 +13,7 @@ spec:
       labels: { app: api }
     spec:
       serviceAccountName: pedidos
+      enableServiceLinks: false
       terminationGracePeriodSeconds: 30
       securityContext:
         runAsNonRoot: true

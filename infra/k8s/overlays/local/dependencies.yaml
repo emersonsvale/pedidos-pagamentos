@@ -81,6 +81,8 @@ spec:
     metadata:
       labels: { app: simulator }
     spec:
+      # Senão o Kubernetes cria uma SIMULATOR_PORT com o endereço do Service.
+      enableServiceLinks: false
       containers:
         - name: simulator
           image: pedidos-pagamentos
