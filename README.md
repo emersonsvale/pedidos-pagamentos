@@ -204,7 +204,10 @@ kubectl port-forward -n pedidos svc/api 3000:80
 
 ## Limitações conhecidas
 
-- **Nenhuma cobrança foi aprovada no sandbox real da Pagsmile.** A credencial própria depende de contato comercial com eles. Em 29/12/2026, este cliente chamou o sandbox com a credencial de exemplo da documentação: o servidor respondeu, mas recusou o Pix com `trade-type-restricted`. O teste serviu para corrigir o código, porque a recusa chega com HTTP 200 e não com 400, e para confirmar o `not-exist` de uma cobrança inexistente. O ciclo completo foi testado com o simulador deste repositório. Falta confirmar o fuso do campo `timestamp` (usamos UTC).
+- **O pagamento foi testado de ponta a ponta só no simulador deste repositório, não em um sandbox real.** O enunciado pede integração com um ambiente de testes real, então este requisito está atendido em parte. Situação de cada opção em 29/12/2026:
+  - **Pagsmile:** a credencial própria depende de contato comercial. O cliente chamou o sandbox com a credencial de exemplo da documentação: o servidor respondeu, mas recusou o Pix com `trade-type-restricted`. O teste corrigiu o código, porque a recusa chega com HTTP 200 e não com 400, e confirmou o `not-exist` de uma cobrança inexistente. Falta confirmar o fuso do campo `timestamp` (usamos UTC).
+  - **Juntos Se Faz:** depois do cadastro, o gateway pediu um Pix de R$ 8,90 para ativar a conta. O pagamento não foi feito, então não houve token nem integração.
+  - Com uma credencial da Pagsmile, a troca é só de configuração (veja [Integração de pagamento](#integração-de-pagamento)).
 - Reembolso feito no painel do provedor só é percebido pela notificação. Reembolso parcial aparece como reembolso total.
 - Um segundo pagamento no mesmo pedido fica sinalizado no histórico, mas a devolução é manual.
 - Existe um único administrador, definido por variável de ambiente, sem segundo fator.
