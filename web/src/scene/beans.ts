@@ -20,7 +20,7 @@ export function startBeans(canvas: HTMLCanvasElement, stage: HTMLElement) {
   const scene = new THREE.Scene();
   setUpLight(renderer, scene);
   const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 60);
-  camera.position.z = 16;
+  camera.position.z = 13;
 
   // Luz de sol, de um lado só: a sombra dentro do sulco é o que dá volume ao grão.
   const sun = new THREE.DirectionalLight(0xfff0d8, 2.6);
@@ -29,8 +29,8 @@ export function startBeans(canvas: HTMLCanvasElement, stage: HTMLElement) {
 
   const small = stage.clientWidth < 700;
   const kinds = [
-    { count: small ? 26 : 58, geometry: beanGeometry(), material: beanMaterial() },
-    { count: small ? 6 : 13, geometry: cherryGeometry(), material: cherryMaterial() },
+    { count: small ? 18 : 40, geometry: beanGeometry(), material: beanMaterial() },
+    { count: small ? 4 : 9, geometry: cherryGeometry(), material: cherryMaterial() },
   ].map(({ count, geometry, material }) => {
     const mesh = new THREE.InstancedMesh(geometry, material, count);
     const tint = new THREE.Color();

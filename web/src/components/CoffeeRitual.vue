@@ -5,7 +5,7 @@ import { reducedMotion } from '../scene/motion';
 const STEPS = [
   { word: 'Moer', text: 'O grão inteiro guarda o aroma. Moa só na hora de preparar.' },
   { word: 'Passar', text: 'Água quente, sem pressa, em círculos do centro para a borda.' },
-  { word: 'Servir', text: 'Pronto. Falta só escolher o seu.' },
+  { word: 'Servir', text: 'Pronto. Falta só escolher o seu.', link: 'Escolher meu café' },
 ];
 
 const section = ref<HTMLElement>();
@@ -37,7 +37,10 @@ onBeforeUnmount(() => {
       <ol>
         <li v-for="step in STEPS" :key="step.word">
           <h2>{{ step.word }}</h2>
-          <p>{{ step.text }}</p>
+          <div>
+            <p>{{ step.text }}</p>
+            <a v-if="step.link" class="button primary" href="#produtos">{{ step.link }}</a>
+          </div>
         </li>
       </ol>
     </div>

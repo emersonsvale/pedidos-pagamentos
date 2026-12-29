@@ -128,7 +128,7 @@ export function startRitual(canvas: HTMLCanvasElement, section: HTMLElement) {
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
     // Peças na parte de baixo da tela: a de cima é da palavra.
-    camera.setViewOffset(width, height, 0, -height * 0.16, width, height);
+    camera.setViewOffset(width, height, 0, -height * (width < height ? 0.1 : 0.16), width, height);
     camera.updateProjectionMatrix();
   };
   resize();
@@ -211,6 +211,8 @@ export function startRitual(canvas: HTMLCanvasElement, section: HTMLElement) {
     const local = [p / 0.3, (p - 0.32) / 0.32, (p - 0.66) / 0.34];
     steps.forEach((step, i) => {
       step.style.opacity = String(visibility[i]);
+      // Etapa apagada não pode receber clique nem foco.
+      step.style.visibility = visibility[i]! > 0.05 ? 'visible' : 'hidden';
       step.style.color = i === 0 ? '#22110c' : i === 1 ? '#ffffff' : '#ffc21a';
       // A palavra se abre, larga, enquanto a etapa acontece.
       words[i]!.style.fontStretch =

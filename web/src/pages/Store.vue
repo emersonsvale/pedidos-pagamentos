@@ -111,12 +111,9 @@ async function submit() {
         <span v-for="(letter, index) in 'TORRA'" :key="index" aria-hidden="true">{{ letter }}</span>
       </h1>
       <div class="hero-copy">
-        <p>Café especial e tudo o que você precisa para preparar em casa. Pague com Pix.</p>
-        <a class="button primary" href="#produtos">Escolher meu café</a>
+        <p>Café especial e tudo para preparar em casa. Sem cadastro, pago no Pix.</p>
       </div>
     </section>
-
-    <CoffeeRitual />
 
     <div id="produtos" class="store wrap">
       <section aria-labelledby="products-title">
@@ -129,8 +126,9 @@ async function submit() {
         <p v-else-if="!products.length" class="notice">Nenhum produto à venda no momento.</p>
         <ul class="products">
           <ProductCard
-            v-for="product in products"
+            v-for="(product, index) in products"
             :key="product.id"
+            :style="{ '--order': index }"
             :product="product"
             :quantity="cart.get(product.id)?.quantity ?? 0"
             @change="(delta, from) => change(product, delta, from)"
@@ -182,6 +180,8 @@ async function submit() {
         </form>
       </aside>
     </div>
+
+    <CoffeeRitual />
 
     <a v-if="count" class="cart-pill" href="#pedido">
       Ver pedido, {{ count }} {{ count === 1 ? 'item' : 'itens' }}

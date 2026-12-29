@@ -180,6 +180,8 @@ A estratégia completa, com segredos, logs, rollback e backup, está em [docs/de
 
 ## Acessibilidade e interface
 
+Produto, preço e botão de compra aparecem na primeira tela. O pedido é montado ao lado, sem cadastro e sem página de carrinho, e a cena animada fica depois dos produtos, para não atrasar quem veio comprar.
+
 A loja funciona sem WebGL e respeita "reduzir movimento": nesse modo as cenas 3D não animam e os textos aparecem em sequência normal. Animações são decorativas e ficam fora da leitura de tela. As texturas 3D são geradas no navegador, e o three.js só é baixado depois do conteúdo.
 
 ## Uso de inteligência artificial

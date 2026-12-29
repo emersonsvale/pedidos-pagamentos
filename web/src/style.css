@@ -128,20 +128,27 @@ small {
   background-size: 100% 3px;
 }
 
-/* Na loja os grãos caem por trás do menu: o fundo sólido mantém os links legíveis. */
-.top:has(+ * .hero),
-.top:has(~ * .hero) {
-  background: linear-gradient(var(--yellow) 78%, transparent);
-}
-
 /* Abertura */
 .hero {
   position: relative;
-  height: min(100svh, 56rem);
-  min-height: 34rem;
+  /* Baixa de propósito: os produtos precisam aparecer na primeira tela. */
+  height: clamp(17rem, 42svh, 25rem);
   overflow: hidden;
   background: var(--yellow);
   touch-action: pan-y;
+}
+/* Os grãos caem por trás do menu, que fica legível sobre o fundo sólido. */
+.hero::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 6.2rem;
+  background: linear-gradient(var(--yellow) 78%, transparent);
+  pointer-events: none;
+}
+.hero h1,
+.hero-copy {
+  z-index: 1;
 }
 .hero h1 {
   position: absolute;
@@ -149,8 +156,8 @@ small {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding-bottom: 12svh;
-  font: 900 min(27vw, 52svh) / 0.8 var(--display);
+  padding-block: 3.5rem 4.5rem;
+  font: 900 min(24vw, 13rem, 27svh) / 0.8 var(--display);
   letter-spacing: -0.03em;
   /* Contorno na cor do fundo: a letra continua nítida com grão passando atrás. */
   -webkit-text-stroke: 0.07em var(--yellow);
@@ -202,19 +209,39 @@ small {
   align-items: end;
   justify-content: space-between;
   gap: 1rem 2rem;
-  padding: 0 clamp(1rem, 4vw, 2.5rem) clamp(1.5rem, 5vh, 3rem);
+  padding: 0 clamp(1rem, 4vw, 2.5rem) 1.1rem;
   animation: rise 0.8s 0.5s backwards;
 }
 .hero-copy p {
-  max-width: 26rem;
   margin: 0;
-  padding: 0.8rem 1.1rem;
+  padding: 0.5rem 1.1rem;
   border-radius: 16px;
   background: var(--espresso);
   color: var(--white);
-  font-size: 1.2rem;
+  font-size: 1.05rem;
   font-weight: 550;
   line-height: 1.35;
+}
+@media (min-width: 26rem) {
+  .hero::after {
+    height: 4.6rem;
+  }
+}
+@media (min-width: 62rem) {
+  .hero {
+    height: clamp(14.5rem, 30svh, 19rem);
+  }
+  .hero h1 {
+    justify-content: start;
+    padding: 4.3rem clamp(1rem, 4vw, 2.5rem) 1.1rem;
+    font-size: min(24svh, 14.5rem);
+  }
+  .hero-copy {
+    justify-content: end;
+  }
+  .hero-copy p {
+    max-width: 21rem;
+  }
 }
 @keyframes rise {
   from {
@@ -226,7 +253,7 @@ small {
 /* Do grão à xícara: a rolagem conduz a cena */
 .ritual {
   position: relative;
-  height: 420svh;
+  height: 300svh;
   background: var(--yellow);
 }
 .ritual-stage {
@@ -259,6 +286,9 @@ small {
   text-align: center;
   white-space: nowrap;
 }
+.ritual .button {
+  margin-top: 1rem;
+}
 .ritual p {
   max-width: 24rem;
   margin: 0;
@@ -268,17 +298,21 @@ small {
 }
 
 /* Loja */
+#products-title {
+  margin-bottom: 1rem;
+  font-size: clamp(1.5rem, 3vw, 2.2rem);
+}
 .store {
   display: grid;
   gap: 2.5rem;
   align-items: start;
-  padding-block: 4.5rem 6rem;
+  padding-block: 1.75rem 5rem;
   scroll-margin-top: 0;
 }
 .products {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16.5rem), 1fr));
-  gap: 1.25rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 10.4rem), 1fr));
+  gap: 1rem;
   margin-bottom: 1.5rem;
 }
 .product {
@@ -287,6 +321,7 @@ small {
   padding: 0.6rem 0.6rem 1.1rem;
   border-radius: 28px;
   background: var(--blush);
+  animation: card-in 0.6s calc(0.15s + var(--order, 0) * 0.06s) var(--spring) backwards;
   transform: perspective(900px) rotateX(calc(var(--y, 0) * -7deg)) rotateY(calc(var(--x, 0) * 9deg));
   transition:
     background 0.35s,
@@ -295,8 +330,15 @@ small {
 .product:hover {
   background: var(--yellow);
 }
+@keyframes card-in {
+  from {
+    translate: 0 2.5rem;
+    opacity: 0;
+  }
+}
 .photo {
   display: grid;
+  grid-template: 100% / 100%;
   place-items: center;
   overflow: hidden;
   aspect-ratio: 1;
@@ -328,26 +370,47 @@ small {
   flex: 1;
   margin-block: 0.35rem 1.1rem;
 }
-.product .row {
-  min-height: 2.9rem;
-}
 .price {
-  font: 800 1.35rem var(--display);
-  font-stretch: 85%;
+  margin-bottom: 0.7rem;
+  font-size: 0.95rem;
+}
+.price strong {
+  margin-right: 0.15rem;
+  font: 850 1.6rem var(--display);
+  font-stretch: 82%;
   white-space: nowrap;
 }
-@supports (animation-timeline: view()) {
-  .product {
-    animation: card-in both ease-out;
-    animation-timeline: view();
-    animation-range: entry 0% entry 55%;
+.product .stepper {
+  justify-content: space-between;
+}
+@media (max-width: 40rem) {
+  .store {
+    padding-inline: 0.75rem;
   }
-  @keyframes card-in {
-    from {
-      translate: 0 5rem;
-      scale: 0.86;
-      opacity: 0;
-    }
+  .products {
+    gap: 0.6rem;
+  }
+  .product {
+    padding: 0.4rem 0.4rem 0.7rem;
+    border-radius: 22px;
+  }
+  .product > :not(.photo) {
+    margin-inline: 0.35rem;
+  }
+  .product h3 {
+    flex: 1;
+    margin-bottom: 0.4rem;
+    font-size: 1rem;
+  }
+  /* Duas colunas no celular: a descrição sai para o preço e o botão caberem na tela. */
+  .product p {
+    display: none;
+  }
+  .photo {
+    margin-bottom: 0.7rem;
+  }
+  .price strong {
+    font-size: 1.35rem;
   }
 }
 
@@ -379,13 +442,18 @@ small {
   animation: rise 0.5s var(--spring);
 }
 @media (min-width: 62rem) {
+  .products {
+    grid-template-columns: repeat(auto-fill, minmax(12.5rem, 1fr));
+  }
+  .photo {
+    aspect-ratio: 6 / 5;
+  }
   .store {
-    grid-template-columns: 1fr 22rem;
+    grid-template-columns: 1fr 20rem;
   }
   .cart {
     position: sticky;
-    top: 4.5rem;
-    margin-top: 5.2rem;
+    top: 1rem;
   }
   .cart-pill {
     display: none;

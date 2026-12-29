@@ -50,23 +50,22 @@ function change(delta: number, event: MouseEvent) {
         :alt="product.name"
         width="800"
         height="800"
-        loading="lazy"
         decoding="async"
       />
       <span v-else aria-hidden="true">{{ product.name.charAt(0) }}</span>
     </div>
     <h3>{{ product.name }}</h3>
     <p>{{ product.description }}</p>
-    <div class="row">
-      <strong class="price">{{ brl(product.priceCents) }}</strong>
-      <div v-if="quantity" class="stepper">
-        <button :aria-label="`Tirar um ${product.name}`" @click="change(-1, $event)">−</button>
-        <span class="num" aria-live="polite">{{ quantity }}</span>
-        <button :aria-label="`Pôr mais um ${product.name}`" @click="change(1, $event)">+</button>
-      </div>
-      <button v-else class="primary" @click="change(1, $event)">
-        Adicionar<span class="sr"> {{ product.name }}</span>
-      </button>
+    <div class="price">
+      <strong>{{ brl(product.priceCents) }}</strong> no Pix
     </div>
+    <div v-if="quantity" class="stepper">
+      <button :aria-label="`Tirar um ${product.name}`" @click="change(-1, $event)">−</button>
+      <span class="num" aria-live="polite">{{ quantity }}</span>
+      <button :aria-label="`Pôr mais um ${product.name}`" @click="change(1, $event)">+</button>
+    </div>
+    <button v-else class="primary" @click="change(1, $event)">
+      Adicionar<span class="sr"> {{ product.name }}</span>
+    </button>
   </li>
 </template>
