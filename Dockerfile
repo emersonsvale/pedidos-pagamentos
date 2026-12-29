@@ -5,6 +5,8 @@ COPY server/package.json server/
 COPY web/package.json web/
 RUN npm ci
 COPY . .
+# Vai para o código do navegador, então é público.
+ARG VITE_WHATSAPP_NUMBER
 RUN npm run build
 
 FROM node:22-alpine AS deps
