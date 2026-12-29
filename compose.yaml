@@ -1,0 +1,56 @@
+# Ambiente de demonstração completo, com o simulador no lugar da Pagsmile.
+# As senhas abaixo são só para uso local. Suba com: docker compose up --build
+x-app: &app
+  build: .
+  image: pedidos-pagamentos
+  environment: &env
+    NODE_ENV: production
+    DATABASE_URL: postgres://app:app@db:5432/pedidos
+    # Endereço que o simulador usa para avisar a aplicação, dentro da rede do Compose.
+    PUBLIC_URL: http://app:3000
+    COOKIE_SECURE: 'false'
+    ORDER_TOKEN_SECRET: ${ORDER_TOKEN_SECRET:-apenas-local-troque-por-openssl-rand-hex-32}
+    ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@example.com}
+    ADMIN_PASSWORD: ${ADMIN_PASSWORD:-senha-local-123}
+    PAGSMILE_BASE_URL: ${PAGSMILE_BASE_URL:-http://simulator:4000}
+    PAGSMILE_APP_ID: ${PAGSMILE_APP_ID:-app_simulador}
+    PAGSMILE_SECURITY_KEY: ${PAGSMILE_SECURITY_KEY:-chave_simulador}
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app
+      POSTGRES_DB: pedidos
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U app -d pedidos']
+      interval: 3s
+      retries: 20
+
+  setup:
+    <<: *app
+    command: sh -c "node server/dist/db/migrate-cli.js && node server/dist/db/seed-cli.js"
+    depends_on:
+      db: { condition: service_healthy }
+
+  simulator:
+    <<: *app
+    command: node server/dist/simulator/main.js
+    environment:
+      <<: *env
+      SIMULATOR_PUBLIC_URL: http://localhost:4000
+    healthcheck: { disable: true }
+    ports: ['127.0.0.1:4000:4000']
+
+  app:
+    <<: *app
+    ports: ['127.0.0.1:3000:3000']
+    depends_on:
+      setup: { condition: service_completed_successfully }
+      simulator: { condition: service_started }
+
+volumes:
+  db:

@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: app
+          POSTGRES_DB: pedidos_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U app -d pedidos_test"
+          --health-interval 3s --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgres://app:app@localhost:5432/pedidos_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: verify
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up --build --detach --wait --wait-timeout 180 app
+      - run: curl --fail --silent http://localhost:3000/health/ready
+      - run: curl --fail --silent http://localhost:3000/api/products | grep CAFE-250
+      - if: failure()
+        run: docker compose logs
