@@ -11,8 +11,12 @@ export const productInput = z.strictObject({
   name: z.string().trim().min(2).max(120),
   description: z.string().trim().max(500).default(''),
   priceCents: z.number().int().min(100).max(5_000_000),
-  /** Café: o comprador escolhe a moagem. */
-  grindable: z.boolean().default(false),
+  /** Cafés que vêm no produto: o comprador escolhe a moagem de cada um. */
+  coffees: z
+    .array(z.string().trim().min(2).max(60))
+    .max(8)
+    .refine((names) => new Set(names).size === names.length, 'Café repetido')
+    .default([]),
   active: z.boolean().default(true),
 });
 
@@ -22,7 +26,7 @@ export interface Product extends ProductInput {
   id: string;
 }
 
-const COLUMNS = `id, sku, name, description, price_cents AS "priceCents", grindable, active`;
+const COLUMNS = `id, sku, name, description, price_cents AS "priceCents", coffees, active`;
 
 export async function listProducts(
   db: Db,
@@ -54,7 +58,7 @@ const values = (p: ProductInput) => [
   p.name,
   p.description,
   p.priceCents,
-  p.grindable,
+  p.coffees,
   p.active,
 ];
 
@@ -68,7 +72,7 @@ function rethrowDuplicateSku(error: unknown): never {
 export async function createProduct(db: Db, input: ProductInput): Promise<Product> {
   const { rows } = await db
     .query<Product>(
-      `INSERT INTO products (sku, name, description, price_cents, grindable, active)
+      `INSERT INTO products (sku, name, description, price_cents, coffees, active)
        VALUES ($1, $2, $3, $4, $5, $6) RETURNING ${COLUMNS}`,
       values(input),
     )
@@ -80,7 +84,7 @@ export async function updateProduct(db: Db, id: string, input: ProductInput): Pr
   const { rows } = await db
     .query<Product>(
       `UPDATE products SET sku = $1, name = $2, description = $3, price_cents = $4,
-         grindable = $5, active = $6, updated_at = now() WHERE id = $7 RETURNING ${COLUMNS}`,
+         coffees = $5, active = $6, updated_at = now() WHERE id = $7 RETURNING ${COLUMNS}`,
       [...values(input), id],
     )
     .catch(rethrowDuplicateSku);

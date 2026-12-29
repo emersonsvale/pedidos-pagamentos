@@ -12,7 +12,7 @@ const emit = defineEmits<{
 }>();
 
 function add(product: Product, from: Element) {
-  if (product.grindable) emit('choose', product, from);
+  if (product.coffees.length) emit('choose', product, from);
   else emit('add', product, from);
 }
 
@@ -53,7 +53,7 @@ onBeforeUnmount(() => stop());
         <div class="showcase-buy">
           <strong class="num">{{ brl(product.priceCents) }}</strong>
           <button class="button" @click="add(product, $event.currentTarget as Element)">
-            {{ product.grindable ? 'Escolher moagem' : 'Adicionar ao pedido' }}
+            {{ product.coffees.length ? 'Escolher moagem' : 'Adicionar ao pedido' }}
             <span v-if="quantityOf(product)" class="count num">{{ quantityOf(product) }}</span>
           </button>
         </div>

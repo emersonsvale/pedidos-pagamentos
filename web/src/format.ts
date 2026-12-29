@@ -25,6 +25,7 @@ export const statusLabel = (status: string | null) => (status && LABELS[status])
 
 const SOURCES: Record<string, string> = {
   api: 'loja',
+  queue: 'fila de mensagens',
   webhook: 'aviso do provedor',
   reconciliation: 'conferência automática',
 };
@@ -33,6 +34,9 @@ export const sourceLabel = (source: string) => SOURCES[source] ?? source;
 export function eventLabel(event: { type: string; toStatus: string | null }): string {
   if (event.type === 'amount_mismatch') return 'Atenção: valor pago diferente do cobrado';
   if (event.type === 'duplicate_payment') return 'Atenção: segundo pagamento, precisa de reembolso';
+  if (event.type === 'fulfillment_status') {
+    return event.toStatus === 'cancelled' ? 'Separação cancelada' : 'Pedido na fila de separação';
+  }
   const subject = event.type === 'order_status' ? 'Pedido' : 'Cobrança';
   return `${subject}: ${statusLabel(event.toStatus)}`;
 }
@@ -45,9 +49,10 @@ export const GRINDS: { value: Grind; option: string; use: string; label: string 
   { value: 'fine', option: 'Fina', use: 'Espresso e cafeteira italiana', label: 'moagem fina' },
 ];
 
-export const grindLabel = (grind?: Grind | null) => GRINDS.find((g) => g.value === grind)?.label;
+const grindLabel = (grind: Grind) => GRINDS.find((g) => g.value === grind)?.label ?? grind;
 
-export function itemName(name: string, grind?: Grind | null) {
-  const label = grindLabel(grind);
-  return label ? `${name}, ${label}` : name;
-}
+/** Uma frase por café. Num produto de um café só, o nome dele já está no do produto. */
+export const grindLines = (coffees: { name: string; grind: Grind }[]) =>
+  coffees.map((c) =>
+    coffees.length > 1 ? `${c.name}: ${grindLabel(c.grind)}` : grindLabel(c.grind),
+  );

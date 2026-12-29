@@ -39,7 +39,7 @@ const every = computed(() => Math.ceil(props.daily.length / 7));
           :class="{ on: active === i }"
           @pointerenter="active = i"
         >
-          <i :style="{ height: `${(d.revenueCents / top) * 100}%` }" />
+          <i :style="{ height: `${(d.revenueCents / top) * 100}%`, '--i': i / daily.length }" />
           <span v-if="(daily.length - 1 - i) % every === 0">{{ dayLabel(d.day) }}</span>
         </div>
       </div>

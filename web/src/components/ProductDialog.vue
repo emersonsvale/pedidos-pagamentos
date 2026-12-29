@@ -4,12 +4,13 @@ import type { Grind, Product } from '../api';
 import { brl } from '../format';
 import { photoOf } from '../photos';
 import GrindPicker from './GrindPicker.vue';
+import KitPicker from './KitPicker.vue';
 
 const props = defineProps<{ product: Product }>();
-const emit = defineEmits<{ add: [quantity: number, grind?: Grind]; close: [] }>();
+const emit = defineEmits<{ add: [quantity: number, grinds: Grind[]]; close: [] }>();
 
 const dialog = ref<HTMLDialogElement>();
-const grind = ref<Grind>('whole');
+const grinds = ref<Grind[]>(props.product.coffees.map(() => 'whole'));
 const quantity = ref(1);
 const total = computed(() => props.product.priceCents * quantity.value);
 
@@ -18,7 +19,7 @@ onMounted(() => dialog.value!.showModal());
 
 function add() {
   dialog.value!.close();
-  emit('add', quantity.value, props.product.grindable ? grind.value : undefined);
+  emit('add', quantity.value, grinds.value);
 }
 </script>
 
@@ -41,7 +42,8 @@ function add() {
           </button>
         </div>
         <p>{{ product.description }}</p>
-        <GrindPicker v-if="product.grindable" v-model="grind" />
+        <KitPicker v-if="product.coffees.length > 1" v-model="grinds" :coffees="product.coffees" />
+        <GrindPicker v-else-if="grinds[0]" v-model="grinds[0]" />
         <div class="dialog-buy">
           <div class="stepper" role="group" aria-label="Quantidade">
             <button

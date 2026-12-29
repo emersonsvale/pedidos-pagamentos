@@ -28,6 +28,7 @@ import ProductShowcase from '../components/ProductShowcase.vue';
 import { brl } from '../format';
 import { photoOf } from '../photos';
 import { tossBean } from '../scene/pour';
+import { vParallax, vReveal } from '../scene/scroll';
 import { saveOrder } from '../storage';
 import { trackView } from '../track';
 import type { CartLine } from '../components/CartPanel.vue';
@@ -40,7 +41,7 @@ const loadError = ref('');
 
 /** Uma linha por produto e moagem. */
 const cart = reactive(new Map<string, CartLine>());
-const lineKey = (product: Product, grind?: Grind) => `${product.id}:${grind ?? ''}`;
+const lineKey = (product: Product, grinds: Grind[] = []) => `${product.id}:${grinds}`;
 const quantityOf = (product: Product) =>
   [...cart.values()].reduce((sum, i) => sum + (i.product.id === product.id ? i.quantity : 0), 0);
 /** Produto com a janela aberta, e o elemento de onde o grão salta ao adicionar. */
@@ -94,10 +95,10 @@ async function load(reset = false) {
 }
 onMounted(() => load(true));
 
-async function change(product: Product, delta: number, from: Element, grind?: Grind) {
-  const quantity = (cart.get(lineKey(product, grind))?.quantity ?? 0) + delta;
-  if (quantity <= 0) cart.delete(lineKey(product, grind));
-  else cart.set(lineKey(product, grind), { product, grind, quantity: Math.min(quantity, 99) });
+async function change(product: Product, delta: number, from: Element, grinds: Grind[] = []) {
+  const quantity = (cart.get(lineKey(product, grinds))?.quantity ?? 0) + delta;
+  if (quantity <= 0) cart.delete(lineKey(product, grinds));
+  else cart.set(lineKey(product, grinds), { product, grinds, quantity: Math.min(quantity, 99) });
   if (delta <= 0) return;
   trackView(product.id);
   await nextTick();
@@ -119,7 +120,7 @@ async function submit() {
           items: [...cart.values()].map((i) => ({
             productId: i.product.id,
             quantity: i.quantity,
-            grind: i.grind,
+            grinds: i.grinds,
           })),
           expectedTotalCents: total.value,
         },
@@ -150,7 +151,7 @@ async function submit() {
 
 <template>
   <div>
-    <section class="hero" aria-labelledby="hero-title">
+    <section v-parallax class="hero" aria-labelledby="hero-title">
       <picture>
         <source media="(max-width: 48rem) and (orientation: portrait)" :srcset="heroTall" />
         <img :src="heroWide" alt="" fetchpriority="high" />
@@ -166,7 +167,7 @@ async function submit() {
 
     <div id="produtos" class="store wrap">
       <section aria-labelledby="products-title">
-        <h2 id="products-title" class="title">Leve para casa</h2>
+        <h2 id="products-title" v-reveal class="title">Leve para casa</h2>
         <p v-if="loadError" class="notice error" role="alert">
           {{ loadError }}
           <button class="link" @click="load(!products.length)">Tentar de novo</button>
@@ -198,7 +199,7 @@ async function submit() {
           :total="total"
           :sending="sending"
           :error="orderError"
-          @change="(line, delta, from) => change(line.product, delta, from, line.grind)"
+          @change="(line, delta, from) => change(line.product, delta, from, line.grinds)"
           @submit="submit"
         />
       </aside>
@@ -215,7 +216,7 @@ async function submit() {
       v-if="choosing"
       :key="choosing.product.id"
       :product="choosing.product"
-      @add="(quantity, grind) => change(choosing!.product, quantity, choosing!.from, grind)"
+      @add="(quantity, grinds) => change(choosing!.product, quantity, choosing!.from, grinds)"
       @close="choosing = undefined"
     />
 

@@ -4,6 +4,7 @@ import type { Product } from '../api';
 import { brl } from '../format';
 import { photoOf } from '../photos';
 import { reducedMotion } from '../scene/motion';
+import { vParallax, vReveal } from '../scene/scroll';
 
 const props = defineProps<{ product: Product; quantity: number }>();
 const emit = defineEmits<{ change: [delta: number, from: Element]; choose: [from: Element] }>();
@@ -42,9 +43,10 @@ function change(delta: number, event: MouseEvent) {
 </script>
 
 <template>
-  <li class="product" @pointermove="tilt" @pointerleave="rest">
+  <li v-reveal class="product" @pointermove="tilt" @pointerleave="rest">
     <button
       ref="frame"
+      v-parallax
       class="photo"
       :aria-label="`Ver ${product.name}`"
       @click="$emit('choose', $event.currentTarget as Element)"
@@ -58,7 +60,7 @@ function change(delta: number, event: MouseEvent) {
       <strong>{{ brl(product.priceCents) }}</strong> no Pix
     </div>
     <button
-      v-if="product.grindable"
+      v-if="product.coffees.length"
       class="primary"
       @click="$emit('choose', $event.currentTarget as Element)"
     >

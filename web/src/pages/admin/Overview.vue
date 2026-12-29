@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue';
 import { useAction } from '../../admin';
 import { api, type OrderSummary, type Overview, type Page, type ProductStats } from '../../api';
+import AnimatedNumber from '../../components/AnimatedNumber.vue';
 import RevenueChart from '../../components/RevenueChart.vue';
 import { brl, statusLabel, when } from '../../format';
 import { photoOf } from '../../photos';
@@ -25,6 +26,8 @@ watch(
   { immediate: true },
 );
 
+const whole = (n: number) => String(Math.round(n));
+const percent = (n: number) => `${Math.round(n)}%`;
 const cards = computed(() => {
   if (!report.value) return [];
   const { current, previous } = report.value;
@@ -35,22 +38,26 @@ const cards = computed(() => {
   return [
     {
       label: 'Faturamento',
-      value: brl(current.revenueCents),
+      value: current.revenueCents,
+      format: brl,
       change: change(current.revenueCents, previous.revenueCents),
     },
     {
       label: 'Pedidos pagos',
-      value: String(current.paidOrders),
+      value: current.paidOrders,
+      format: whole,
       change: change(current.paidOrders, previous.paidOrders),
     },
     {
       label: 'Valor médio por pedido',
-      value: brl(ticket(current)),
+      value: ticket(current),
+      format: brl,
       change: change(ticket(current), ticket(previous)),
     },
     {
       label: 'Pedidos que foram pagos',
-      value: `${Math.round(rate(current))}%`,
+      value: rate(current),
+      format: percent,
       change: change(rate(current), rate(previous)),
     },
   ];
@@ -99,7 +106,7 @@ const rankings = computed(() => {
     <dl class="tiles">
       <div v-for="card in cards" :key="card.label">
         <dt>{{ card.label }}</dt>
-        <dd>{{ card.value }}</dd>
+        <dd><AnimatedNumber :value="card.value" :format="card.format" /></dd>
         <small v-if="card.change === null">Sem período anterior para comparar</small>
         <small v-else>
           <b :class="card.change < 0 ? 'down' : 'up'"
@@ -112,7 +119,7 @@ const rankings = computed(() => {
 
     <section class="card" aria-labelledby="t-revenue">
       <h2 id="t-revenue">Faturamento por dia</h2>
-      <RevenueChart :daily="report.daily" />
+      <RevenueChart :key="report.daily.length" :daily="report.daily" />
     </section>
 
     <div class="trio">
@@ -120,7 +127,7 @@ const rankings = computed(() => {
         <h2>{{ r.title }}</h2>
         <p v-if="!r.rows.length" class="muted">Nada neste período.</p>
         <ol class="ranking">
-          <li v-for="p in r.rows" :key="p.id">
+          <li v-for="(p, i) in r.rows" :key="p.id" :style="{ '--i': i }">
             <img v-if="photoOf(p.sku)" :src="photoOf(p.sku)" alt="" width="48" height="48" />
             <span v-else class="no-photo" aria-hidden="true">{{ p.name.charAt(0) }}</span>
             <div>

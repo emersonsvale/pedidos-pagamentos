@@ -5,6 +5,7 @@
 .login {
   display: grid;
   min-height: 100svh;
+  overflow: hidden;
 }
 .login img {
   display: none;
@@ -152,12 +153,79 @@
     padding-left: 0.9rem;
   }
   .admin > main {
-    width: 100%;
-    max-width: 80rem;
-    padding: 2rem clamp(1.5rem, 3vw, 3rem) 4rem;
+    padding: 2rem clamp(1.5rem, 2.5vw, 3rem) 4rem;
   }
 }
 
+.admin-page {
+  display: grid;
+  gap: 1.25rem;
+  min-width: 0;
+}
+.admin-page-enter-active,
+.admin-page-leave-active {
+  transition: 0.18s ease-out;
+}
+.admin-page-enter-from,
+.admin-page-leave-to {
+  opacity: 0;
+}
+/* Entrada em sequência: cabeçalho, números, gráfico, listas. */
+.admin-head,
+.tiles > div,
+.card {
+  animation: admin-in 0.6s calc(var(--n, 0) * 0.07s) cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+.tiles > :nth-child(1),
+.admin-page > .card {
+  --n: 1;
+}
+.tiles > :nth-child(2) {
+  --n: 2;
+}
+.tiles > :nth-child(3) {
+  --n: 3;
+}
+.tiles > :nth-child(4),
+.overview > .card {
+  --n: 4;
+}
+.trio > :nth-child(1) {
+  --n: 5;
+}
+.trio > :nth-child(2) {
+  --n: 6;
+}
+.trio > :nth-child(3),
+.overview > .trio ~ .card {
+  --n: 7;
+}
+@keyframes admin-in {
+  from {
+    transform: translateY(1.75rem);
+    opacity: 0;
+  }
+}
+.login form > * {
+  animation: admin-in 0.7s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+.login form > :nth-child(n + 3) {
+  animation-delay: 0.1s;
+}
+.login img {
+  animation: push-in 12s cubic-bezier(0.15, 0.6, 0.3, 1) backwards;
+}
+.tiles > div,
+.side nav a {
+  transition:
+    transform 0.35s var(--spring),
+    box-shadow 0.3s,
+    background 0.2s;
+}
+.tiles > div:hover {
+  box-shadow: 0 0.75rem 2rem rgb(34 17 12 / 0.1);
+  transform: translateY(-3px);
+}
 .admin-head {
   min-width: 0;
   display: flex;
@@ -288,6 +356,13 @@
   height: 100%;
   border-radius: 0 4px 4px 0;
   background: var(--cherry);
+  transform-origin: left;
+  animation: grow-x 0.9s calc(0.5s + var(--i, 0) * 0.08s) cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+@keyframes grow-x {
+  from {
+    transform: scaleX(0);
+  }
 }
 
 /* Gráfico */
@@ -332,7 +407,13 @@
   max-width: 24px;
   border-radius: 4px 4px 0 0;
   background: var(--cherry);
-  transition: height 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+  transform-origin: bottom;
+  animation: grow-y 0.8s calc(0.3s + var(--i, 0) * 0.5s) cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+@keyframes grow-y {
+  from {
+    transform: scaleY(0);
+  }
 }
 .bars .on {
   background: rgb(34 17 12 / 0.06);

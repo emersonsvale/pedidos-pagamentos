@@ -1,7 +1,21 @@
 <script setup lang="ts">
+import { watch } from 'vue';
+import { useRoute } from 'vue-router';
 import SiteFooter from './components/SiteFooter.vue';
 import WhatsappButton from './components/WhatsappButton.vue';
+import { smoothScroll } from './scene/scroll';
 import { HIGHLIGHTS } from './shop';
+
+const route = useRoute();
+let stopScroll = () => {};
+watch(
+  () => route.meta.admin,
+  (admin) => {
+    stopScroll();
+    stopScroll = admin ? () => {} : smoothScroll();
+  },
+  { immediate: true },
+);
 </script>
 
 <template>

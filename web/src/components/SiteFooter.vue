@@ -1,6 +1,10 @@
+<script setup lang="ts">
+import { vParallax, vReveal } from '../scene/scroll';
+</script>
+
 <template>
   <footer class="footer">
-    <div class="footer-info">
+    <div v-reveal class="footer-info">
       <p class="footer-pitch">Café fresco, moído do seu jeito.</p>
       <nav aria-label="Rodapé">
         <h2>Loja</h2>
@@ -26,6 +30,6 @@
         </p>
       </div>
     </div>
-    <p class="wordmark" aria-hidden="true">Torra</p>
+    <p v-parallax class="wordmark" aria-hidden="true"><span>Torra</span></p>
   </footer>
 </template>

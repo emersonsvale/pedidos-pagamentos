@@ -85,7 +85,11 @@ const signOut = () =>
     </aside>
     <main>
       <p v-if="error" class="notice error" role="alert">{{ error }}</p>
-      <RouterView />
+      <RouterView v-slot="{ Component, route }">
+        <Transition name="admin-page" mode="out-in">
+          <div :key="route.path" class="admin-page"><component :is="Component" /></div>
+        </Transition>
+      </RouterView>
     </main>
   </div>
 </template>

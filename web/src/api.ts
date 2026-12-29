@@ -4,7 +4,8 @@ export interface Product {
   name: string;
   description: string;
   priceCents: number;
-  grindable: boolean;
+  /** Cafés que vêm no produto, cada um com a sua moagem. */
+  coffees: string[];
   active: boolean;
 }
 export type Grind = 'whole' | 'fine' | 'medium' | 'coarse';
@@ -27,7 +28,7 @@ export interface OrderDetail extends OrderSummary {
   items: {
     productId: string;
     name: string;
-    grind: Grind | null;
+    coffees: { name: string; grind: Grind }[];
     unitPriceCents: number;
     quantity: number;
   }[];

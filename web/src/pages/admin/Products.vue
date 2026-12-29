@@ -16,7 +16,7 @@ const empty = {
   name: '',
   description: '',
   price: '',
-  grindable: false,
+  coffees: '',
   active: true,
 };
 const form = reactive({ ...empty });
@@ -35,8 +35,11 @@ function edit(product?: Product) {
   error.value = '';
   Object.assign(form, empty);
   if (product) {
-    const { priceCents, ...rest } = product;
-    Object.assign(form, rest, { price: (priceCents / 100).toFixed(2).replace('.', ',') });
+    const { priceCents, coffees, ...rest } = product;
+    Object.assign(form, rest, {
+      coffees: coffees.join('\n'),
+      price: (priceCents / 100).toFixed(2).replace('.', ','),
+    });
   }
   editing.value = true;
 }
@@ -47,9 +50,13 @@ async function save() {
     error.value = 'Preço inválido. Use o formato 34,90.';
     return;
   }
-  const { id, price: _, ...rest } = form;
+  const { id, price: _, coffees, ...rest } = form;
   const body = {
     ...rest,
+    coffees: coffees
+      .split('\n')
+      .map((name) => name.trim())
+      .filter(Boolean),
     priceCents: Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0')),
   };
   const saved = await run(async () => {
@@ -124,9 +131,13 @@ async function save() {
       <label>
         Descrição <textarea v-model.trim="form.description" rows="3" maxlength="500" />
       </label>
-      <label class="check">
-        <input v-model="form.grindable" type="checkbox" /> Cliente escolhe a moagem
+      <label>
+        Cafés, um por linha
+        <textarea v-model="form.coffees" rows="3" aria-describedby="coffees-help" />
       </label>
+      <small id="coffees-help">
+        O cliente escolhe a moagem de cada um. Deixe vazio se o produto não for café.
+      </small>
       <label class="check"><input v-model="form.active" type="checkbox" /> À venda na loja</label>
       <button class="primary" :disabled="busy">{{ busy ? 'Salvando…' : 'Salvar' }}</button>
     </form>

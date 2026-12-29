@@ -65,43 +65,60 @@ describe('criação de pedido', () => {
 
 describe('moagem', () => {
   it('guarda a moagem e aceita o mesmo café em duas', async () => {
-    const coffee = await h.product(3490, true);
+    const coffee = await h.product(3490, ['Café']);
     const body = {
       ...h.orderBody(coffee),
       items: [
-        { productId: coffee.id, quantity: 1, grind: 'whole' },
-        { productId: coffee.id, quantity: 2, grind: 'medium' },
+        { productId: coffee.id, quantity: 1, grinds: ['whole'] },
+        { productId: coffee.id, quantity: 2, grinds: ['medium'] },
       ],
       expectedTotalCents: 3490 * 3,
     };
     const response = await h.request('POST', '/api/orders', body, key());
     expect(response.statusCode).toBe(201);
     expect(response.json().order.items).toMatchObject([
-      { grind: 'whole', quantity: 1 },
-      { grind: 'medium', quantity: 2 },
+      { coffees: [{ name: 'Café', grind: 'whole' }], quantity: 1 },
+      { coffees: [{ name: 'Café', grind: 'medium' }], quantity: 2 },
     ]);
   });
 
   it('exige no café, recusa no resto e não aceita valor inventado ou linha repetida', async () => {
-    const coffee = h.orderBody(await h.product(3490, true), 1);
+    const coffee = h.orderBody(await h.product(3490, ['Café']), 1);
     const mug = h.orderBody(await h.product(4500), 1);
-    const send = (body: typeof coffee, ...grinds: (string | undefined)[]) => {
-      const items = grinds.map((grind) => ({ ...body.items[0], grind }));
-      const expectedTotalCents = body.expectedTotalCents * grinds.length;
+    const send = (body: typeof coffee, ...lines: string[][]) => {
+      const items = lines.map((grinds) => ({ ...body.items[0], grinds }));
+      const expectedTotalCents = body.expectedTotalCents * lines.length;
       return h.request('POST', '/api/orders', { ...body, items, expectedTotalCents }, key());
     };
-    expect((await send(coffee, undefined)).json().error.code).toBe('invalid_grind');
-    expect((await send(mug, 'fine')).json().error.code).toBe('invalid_grind');
-    expect((await send(coffee, 'turca')).statusCode).toBe(400);
-    expect((await send(coffee, 'fine', 'fine')).statusCode).toBe(400);
+    expect((await send(coffee, [])).json().error.code).toBe('invalid_grind');
+    expect((await send(mug, ['fine'])).json().error.code).toBe('invalid_grind');
+    expect((await send(coffee, ['turca'])).statusCode).toBe(400);
+    expect((await send(coffee, ['fine'], ['fine'])).statusCode).toBe(400);
     expect(await countOrders()).toBe(0);
   });
 
+  it('no kit, cada café tem a sua moagem', async () => {
+    const kit = h.orderBody(await h.product(6990, ['Cerrado', 'Mogiana', 'Sul de Minas']), 1);
+    const send = (grinds: string[]) =>
+      h.request('POST', '/api/orders', { ...kit, items: [{ ...kit.items[0], grinds }] }, key());
+    expect((await send(['fine', 'whole'])).json().error.code).toBe('invalid_grind');
+    expect((await send(['fine', 'whole', 'fine'])).json().order.items[0].coffees).toEqual([
+      { name: 'Cerrado', grind: 'fine' },
+      { name: 'Mogiana', grind: 'whole' },
+      { name: 'Sul de Minas', grind: 'fine' },
+    ]);
+  });
+
   it('a mesma chave com outra moagem é outro pedido', async () => {
-    const body = h.orderBody(await h.product(3490, true), 1);
+    const body = h.orderBody(await h.product(3490, ['Café']), 1);
     const headers = key();
     const send = (grind: string) =>
-      h.request('POST', '/api/orders', { ...body, items: [{ ...body.items[0], grind }] }, headers);
+      h.request(
+        'POST',
+        '/api/orders',
+        { ...body, items: [{ ...body.items[0], grinds: [grind] }] },
+        headers,
+      );
     expect((await send('fine')).statusCode).toBe(201);
     expect((await send('coarse')).json().error.code).toBe('idempotency_key_reused');
   });

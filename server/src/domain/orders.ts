@@ -25,7 +25,8 @@ export const orderInput = z.strictObject({
       z.strictObject({
         productId: z.uuid(),
         quantity: z.number().int().min(1).max(99),
-        grind: grind.optional(),
+        /** Uma moagem para cada café do produto, na ordem em que ele os lista. */
+        grinds: z.array(grind).max(8).default([]),
       }),
     )
     .min(1)
@@ -36,9 +37,9 @@ export const orderInput = z.strictObject({
   /** Total mostrado ao comprador. Nunca é usado no cálculo, só comparado com ele. */
   expectedTotalCents: z.number().int().positive(),
 });
-/** O mesmo café em duas moagens são duas linhas do pedido. */
-function lineKey(item: { productId: string; grind?: Grind }) {
-  return `${item.productId}:${item.grind ?? ''}`;
+/** O mesmo produto em duas moagens são duas linhas do pedido. */
+function lineKey(item: { productId: string; grinds: Grind[] }) {
+  return `${item.productId}:${item.grinds.join()}`;
 }
 
 export type OrderInput = z.infer<typeof orderInput>;
@@ -57,7 +58,7 @@ export interface OrderDetail extends OrderSummary {
   items: {
     productId: string;
     name: string;
-    grind: Grind | null;
+    coffees: { name: string; grind: Grind }[];
     unitPriceCents: number;
     quantity: number;
   }[];
@@ -105,7 +106,7 @@ function hashRequest(input: OrderInput): string {
   const canonical = [
     input.customer.name,
     input.customer.email,
-    items.map((i) => [i.productId, i.quantity, i.grind]),
+    items.map((i) => [i.productId, i.quantity, i.grinds]),
     input.expectedTotalCents,
   ];
   return createHash('sha256').update(JSON.stringify(canonical)).digest('hex');
@@ -144,27 +145,27 @@ export async function createOrder(
       id: string;
       name: string;
       price_cents: number;
-      grindable: boolean;
+      coffees: string[];
     }>(
-      'SELECT id, name, price_cents, grindable FROM products WHERE id = ANY($1::uuid[]) AND active',
+      'SELECT id, name, price_cents, coffees FROM products WHERE id = ANY($1::uuid[]) AND active',
       [input.items.map((i) => i.productId)],
     );
     const byId = new Map(products.map((p) => [p.id, p]));
-    const items = input.items.map(({ productId, quantity, grind }) => {
+    const items = input.items.map(({ productId, quantity, grinds }) => {
       const product = byId.get(productId);
       if (!product) {
         throw new AppError(422, 'product_unavailable', 'Um dos produtos não está disponível');
       }
-      if (product.grindable !== Boolean(grind)) {
+      if (product.coffees.length !== grinds.length) {
         throw new AppError(
           422,
           'invalid_grind',
-          product.grindable
+          product.coffees.length
             ? `Escolha a moagem de ${product.name}`
             : `${product.name} não tem opção de moagem`,
         );
       }
-      return { product, quantity, grind: grind ?? null };
+      return { product, quantity, grinds };
     });
 
     const total = items.reduce((sum, i) => sum + i.product.price_cents * i.quantity, 0);
@@ -190,16 +191,24 @@ export async function createOrder(
       return { id: (await findByKey(tx, key, hash))!, created: false };
     }
 
+    // JSON em vez de unnest: listas de listas com tamanhos diferentes não cabem num array.
     await tx.query(
-      `INSERT INTO order_items (order_id, product_id, product_name, unit_price_cents, quantity, grind)
-       SELECT $1, * FROM unnest($2::uuid[], $3::text[], $4::int[], $5::int[], $6::text[])`,
+      `INSERT INTO order_items
+         (order_id, product_id, product_name, unit_price_cents, quantity, coffees, grinds)
+       SELECT $1, * FROM jsonb_to_recordset($2::jsonb) AS i
+         (id uuid, name text, price integer, quantity integer, coffees text[], grinds text[])`,
       [
         id,
-        items.map((i) => i.product.id),
-        items.map((i) => i.product.name),
-        items.map((i) => i.product.price_cents),
-        items.map((i) => i.quantity),
-        items.map((i) => i.grind),
+        JSON.stringify(
+          items.map(({ product, quantity, grinds }) => ({
+            id: product.id,
+            name: product.name,
+            price: product.price_cents,
+            quantity,
+            coffees: product.coffees,
+            grinds,
+          })),
+        ),
       ],
     );
     await recordEvent(tx, {
@@ -217,7 +226,9 @@ export async function getOrder(db: Db, id: string): Promise<OrderDetail> {
   const [order, items, payments, history] = await Promise.all([
     db.query<OrderSummary>(`SELECT ${SUMMARY} FROM orders WHERE id = $1`, [id]),
     db.query<OrderDetail['items'][number]>(
-      `SELECT product_id AS "productId", product_name AS name, grind,
+      `SELECT product_id AS "productId", product_name AS name,
+         (SELECT COALESCE(json_agg(json_build_object('name', c, 'grind', g) ORDER BY n), '[]')
+          FROM unnest(coffees, grinds) WITH ORDINALITY AS t (c, g, n)) AS coffees,
          unit_price_cents AS "unitPriceCents", quantity
        FROM order_items WHERE order_id = $1 ORDER BY product_name, id`,
       [id],

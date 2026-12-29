@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import type { Grind, Product } from '../api';
-import { brl, grindLabel } from '../format';
+import { brl, grindLines } from '../format';
 import { photoOf } from '../photos';
 
 export interface CartLine {
   product: Product;
-  grind?: Grind;
+  /** Vazio quando o produto não tem café. */
+  grinds: Grind[];
   quantity: number;
 }
 
@@ -17,6 +18,8 @@ defineProps<{
   error: string;
 }>();
 defineEmits<{ change: [line: CartLine, delta: number, from: Element]; submit: [] }>();
+const linesOf = (line: CartLine) =>
+  grindLines(line.product.coffees.map((name, i) => ({ name, grind: line.grinds[i]! })));
 const name = defineModel<string>('name', { required: true });
 const email = defineModel<string>('email', { required: true });
 </script>
@@ -32,7 +35,7 @@ const email = defineModel<string>('email', { required: true });
   </p>
   <form v-else @submit.prevent="$emit('submit')">
     <TransitionGroup tag="ul" name="line" class="cart-lines">
-      <li v-for="line in lines" :key="line.product.id + line.grind">
+      <li v-for="line in lines" :key="line.product.id + line.grinds">
         <img
           v-if="photoOf(line.product.sku)"
           :src="photoOf(line.product.sku)"
@@ -42,7 +45,7 @@ const email = defineModel<string>('email', { required: true });
         />
         <div>
           <strong>{{ line.product.name }}</strong>
-          <small v-if="line.grind" class="cap">{{ grindLabel(line.grind) }}</small>
+          <small v-for="text in linesOf(line)" :key="text" class="cap">{{ text }}</small>
           <div class="row">
             <div class="stepper small">
               <button
