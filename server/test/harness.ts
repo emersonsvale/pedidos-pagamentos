@@ -78,12 +78,13 @@ export async function createHarness() {
     });
   };
 
-  const product = (priceCents = 3490): Promise<Product> =>
+  const product = (priceCents = 3490, grindable = false): Promise<Product> =>
     createProduct(db, {
       sku: `T-${randomUUID().toUpperCase()}`,
       name: 'Produto de teste',
       description: '',
       priceCents,
+      grindable,
       active: true,
     });
 

@@ -11,6 +11,8 @@ export const productInput = z.strictObject({
   name: z.string().trim().min(2).max(120),
   description: z.string().trim().max(500).default(''),
   priceCents: z.number().int().min(100).max(5_000_000),
+  /** Café: o comprador escolhe a moagem. */
+  grindable: z.boolean().default(false),
   active: z.boolean().default(true),
 });
 
@@ -20,7 +22,7 @@ export interface Product extends ProductInput {
   id: string;
 }
 
-const COLUMNS = `id, sku, name, description, price_cents AS "priceCents", active`;
+const COLUMNS = `id, sku, name, description, price_cents AS "priceCents", grindable, active`;
 
 export async function listProducts(
   db: Db,
@@ -47,7 +49,14 @@ export async function getActiveProduct(db: Db, id: string): Promise<Product> {
   return rows[0];
 }
 
-const values = (p: ProductInput) => [p.sku, p.name, p.description, p.priceCents, p.active];
+const values = (p: ProductInput) => [
+  p.sku,
+  p.name,
+  p.description,
+  p.priceCents,
+  p.grindable,
+  p.active,
+];
 
 function rethrowDuplicateSku(error: unknown): never {
   if ((error as { code?: string }).code === '23505') {
@@ -59,8 +68,8 @@ function rethrowDuplicateSku(error: unknown): never {
 export async function createProduct(db: Db, input: ProductInput): Promise<Product> {
   const { rows } = await db
     .query<Product>(
-      `INSERT INTO products (sku, name, description, price_cents, active)
-       VALUES ($1, $2, $3, $4, $5) RETURNING ${COLUMNS}`,
+      `INSERT INTO products (sku, name, description, price_cents, grindable, active)
+       VALUES ($1, $2, $3, $4, $5, $6) RETURNING ${COLUMNS}`,
       values(input),
     )
     .catch(rethrowDuplicateSku);
@@ -71,7 +80,7 @@ export async function updateProduct(db: Db, id: string, input: ProductInput): Pr
   const { rows } = await db
     .query<Product>(
       `UPDATE products SET sku = $1, name = $2, description = $3, price_cents = $4,
-         active = $5, updated_at = now() WHERE id = $6 RETURNING ${COLUMNS}`,
+         grindable = $5, active = $6, updated_at = now() WHERE id = $7 RETURNING ${COLUMNS}`,
       [...values(input), id],
     )
     .catch(rethrowDuplicateSku);

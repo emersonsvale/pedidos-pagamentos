@@ -63,6 +63,50 @@ describe('criação de pedido', () => {
   });
 });
 
+describe('moagem', () => {
+  it('guarda a moagem e aceita o mesmo café em duas', async () => {
+    const coffee = await h.product(3490, true);
+    const body = {
+      ...h.orderBody(coffee),
+      items: [
+        { productId: coffee.id, quantity: 1, grind: 'whole' },
+        { productId: coffee.id, quantity: 2, grind: 'medium' },
+      ],
+      expectedTotalCents: 3490 * 3,
+    };
+    const response = await h.request('POST', '/api/orders', body, key());
+    expect(response.statusCode).toBe(201);
+    expect(response.json().order.items).toMatchObject([
+      { grind: 'whole', quantity: 1 },
+      { grind: 'medium', quantity: 2 },
+    ]);
+  });
+
+  it('exige no café, recusa no resto e não aceita valor inventado ou linha repetida', async () => {
+    const coffee = h.orderBody(await h.product(3490, true), 1);
+    const mug = h.orderBody(await h.product(4500), 1);
+    const send = (body: typeof coffee, ...grinds: (string | undefined)[]) => {
+      const items = grinds.map((grind) => ({ ...body.items[0], grind }));
+      const expectedTotalCents = body.expectedTotalCents * grinds.length;
+      return h.request('POST', '/api/orders', { ...body, items, expectedTotalCents }, key());
+    };
+    expect((await send(coffee, undefined)).json().error.code).toBe('invalid_grind');
+    expect((await send(mug, 'fine')).json().error.code).toBe('invalid_grind');
+    expect((await send(coffee, 'turca')).statusCode).toBe(400);
+    expect((await send(coffee, 'fine', 'fine')).statusCode).toBe(400);
+    expect(await countOrders()).toBe(0);
+  });
+
+  it('a mesma chave com outra moagem é outro pedido', async () => {
+    const body = h.orderBody(await h.product(3490, true), 1);
+    const headers = key();
+    const send = (grind: string) =>
+      h.request('POST', '/api/orders', { ...body, items: [{ ...body.items[0], grind }] }, headers);
+    expect((await send('fine')).statusCode).toBe(201);
+    expect((await send('coarse')).json().error.code).toBe('idempotency_key_reused');
+  });
+});
+
 describe('idempotência do pedido', () => {
   it('requisições simultâneas com a mesma chave criam um pedido só', async () => {
     const body = h.orderBody(await h.product());
