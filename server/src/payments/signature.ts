@@ -21,5 +21,8 @@ export function isValidSignature(secret: string, rawBody: Buffer, header: unknow
   );
   const received = parts.get('v2') ?? '';
   if (!/^\d+$/.test(parts.get('t') ?? '') || !/^[0-9a-f]{64}$/i.test(received)) return false;
-  return timingSafeEqual(Buffer.from(received, 'hex'), Buffer.from(signBody(secret, rawBody), 'hex'));
+  return timingSafeEqual(
+    Buffer.from(received, 'hex'),
+    Buffer.from(signBody(secret, rawBody), 'hex'),
+  );
 }
