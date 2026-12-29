@@ -1,0 +1,490 @@
+openapi: 3.1.0
+info:
+  title: Pedidos e pagamentos
+  version: 1.0.0
+  description: >-
+    Valores são inteiros em centavos de real. Campos desconhecidos no corpo são recusados.
+    Toda resposta traz `x-request-id`, o mesmo id dos logs.
+servers:
+  - url: http://localhost:3000
+tags:
+  - name: Loja
+  - name: Admin
+  - name: Provedor
+  - name: Operação
+paths:
+  /api/products:
+    get:
+      tags: [Loja]
+      operationId: listProducts
+      summary: Produtos à venda
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Página de produtos
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProductPage' }
+        '400': { $ref: '#/components/responses/Error' }
+  /api/products/{id}:
+    get:
+      tags: [Loja]
+      operationId: getProduct
+      summary: Um produto à venda
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Produto
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Product' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/orders:
+    post:
+      tags: [Loja]
+      operationId: createOrder
+      summary: Cria um pedido
+      description: >-
+        Repetir a mesma chave com o mesmo conteúdo devolve o pedido já criado, com 200.
+        A mesma chave com outro conteúdo recebe 409.
+      security: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OrderInput' }
+      responses:
+        '201': { $ref: '#/components/responses/CreatedOrder' }
+        '200': { $ref: '#/components/responses/CreatedOrder' }
+        '400': { $ref: '#/components/responses/Error' }
+        '409':
+          description: '`total_mismatch` ou `idempotency_key_reused`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422':
+          description: '`product_unavailable` ou `total_too_high`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+  /api/orders/{id}:
+    get:
+      tags: [Loja]
+      operationId: getOrder
+      summary: Pedido, cobranças e histórico
+      security: [{ orderToken: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200': { $ref: '#/components/responses/Order' }
+        '404':
+          description: Pedido inexistente ou token errado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+  /api/orders/{id}/payments:
+    post:
+      tags: [Loja]
+      operationId: startPayment
+      summary: Garante uma cobrança Pix em aberto
+      description: >-
+        Pode ser repetido à vontade: se já há uma cobrança em aberto, nenhuma nova é criada.
+        O CPF é repassado ao provedor e não é guardado.
+      security: [{ orderToken: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [cpf]
+              properties:
+                cpf: { type: string, examples: ['110.323.418-82'] }
+      responses:
+        '200': { $ref: '#/components/responses/Order' }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409':
+          description: '`order_not_payable`: o pedido não aguarda pagamento'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+        '502':
+          description: '`provider_rejected` ou `provider_error`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '503':
+          description: '`provider_unavailable`: sem resposta. É seguro tentar de novo'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+  /api/admin/login:
+    post:
+      tags: [Admin]
+      operationId: adminLogin
+      summary: Abre uma sessão de 8 horas
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email, password]
+              properties:
+                email: { type: string }
+                password: { type: string, format: password }
+      responses:
+        '204':
+          description: Sessão aberta
+          headers:
+            Set-Cookie: { schema: { type: string } }
+        '401': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+  /api/admin/logout:
+    post:
+      tags: [Admin]
+      operationId: adminLogout
+      summary: Encerra a sessão no servidor
+      responses:
+        '204': { description: Sessão encerrada }
+        '401': { $ref: '#/components/responses/Error' }
+  /api/admin/session:
+    get:
+      tags: [Admin]
+      operationId: adminSession
+      summary: Quem está conectado
+      responses:
+        '200':
+          description: Sessão válida
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  email: { type: string }
+        '401': { $ref: '#/components/responses/Error' }
+  /api/admin/orders:
+    get:
+      tags: [Admin]
+      operationId: adminListOrders
+      summary: Pedidos, do mais novo para o mais antigo
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/OrderStatus' }
+      responses:
+        '200':
+          description: Página de pedidos
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/OrderSummary' }
+                  nextCursor: { type: [string, 'null'] }
+        '401': { $ref: '#/components/responses/Error' }
+  /api/admin/orders/{id}:
+    get:
+      tags: [Admin]
+      operationId: adminGetOrder
+      summary: Pedido, cobranças e histórico
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200': { $ref: '#/components/responses/Order' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/admin/products:
+    get:
+      tags: [Admin]
+      operationId: adminListProducts
+      summary: Todos os produtos, inclusive inativos
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Página de produtos
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProductPage' }
+        '401': { $ref: '#/components/responses/Error' }
+    post:
+      tags: [Admin]
+      operationId: adminCreateProduct
+      summary: Cadastra um produto
+      requestBody: { $ref: '#/components/requestBodies/Product' }
+      responses:
+        '201':
+          description: Produto criado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Product' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /api/admin/products/{id}:
+    put:
+      tags: [Admin]
+      operationId: adminUpdateProduct
+      summary: Substitui os dados de um produto
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody: { $ref: '#/components/requestBodies/Product' }
+      responses:
+        '200':
+          description: Produto alterado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Product' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /webhooks/pagsmile:
+    post:
+      tags: [Provedor]
+      operationId: pagsmileNotification
+      summary: Notificação da Pagsmile
+      description: >-
+        Assinatura no formato `t=<horário>,v2=<hex>`, com HMAC-SHA256 dos bytes do corpo.
+        A notificação só provoca uma consulta ao provedor; ela não muda o pedido.
+      security: [{ pagsmileSignature: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [app_id, out_trade_no, trade_status]
+              properties:
+                app_id: { type: string }
+                out_trade_no: { type: string }
+                trade_status: { type: string, examples: [SUCCESS] }
+      responses:
+        '200':
+          description: Gravada
+          content:
+            text/plain:
+              schema: { type: string, const: success }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+  /health/live:
+    get:
+      tags: [Operação]
+      operationId: live
+      summary: O processo está de pé
+      security: []
+      responses:
+        '200': { description: Sim }
+  /health/ready:
+    get:
+      tags: [Operação]
+      operationId: ready
+      summary: Pode receber tráfego (confere o banco)
+      security: []
+      responses:
+        '200': { description: Sim }
+        '503': { description: Banco indisponível }
+security:
+  - adminSession: []
+components:
+  securitySchemes:
+    orderToken:
+      type: apiKey
+      in: header
+      name: x-order-token
+      description: Devolvido na criação do pedido
+    adminSession: { type: apiKey, in: cookie, name: admin_session }
+    pagsmileSignature: { type: apiKey, in: header, name: Pagsmile-Signature }
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+    Cursor:
+      name: cursor
+      in: query
+      description: '`nextCursor` da página anterior'
+      schema: { type: string }
+  requestBodies:
+    Product:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ProductInput' }
+  responses:
+    Error:
+      description: Erro
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Order:
+      description: Pedido
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Order' }
+    CreatedOrder:
+      description: Pedido e token de acesso
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [order, accessToken]
+            properties:
+              order: { $ref: '#/components/schemas/Order' }
+              accessToken: { type: string }
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, requestId]
+          properties:
+            code: { type: string, examples: [validation_error] }
+            message: { type: string }
+            requestId: { type: string }
+            details:
+              type: array
+              items:
+                type: object
+                properties:
+                  field: { type: string }
+                  message: { type: string }
+    ProductInput:
+      type: object
+      required: [sku, name, priceCents]
+      properties:
+        sku: { type: string, pattern: '^[A-Z0-9-]{2,40}$' }
+        name: { type: string, minLength: 2, maxLength: 120 }
+        description: { type: string, maxLength: 500, default: '' }
+        priceCents: { type: integer, minimum: 100, maximum: 5000000 }
+        active: { type: boolean, default: true }
+    Product:
+      allOf:
+        - $ref: '#/components/schemas/ProductInput'
+        - type: object
+          required: [id]
+          properties:
+            id: { type: string, format: uuid }
+    ProductPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Product' }
+        nextCursor: { type: [string, 'null'] }
+    OrderInput:
+      type: object
+      additionalProperties: false
+      required: [customer, items, expectedTotalCents]
+      properties:
+        customer:
+          type: object
+          additionalProperties: false
+          required: [name, email]
+          properties:
+            name: { type: string, minLength: 3, maxLength: 100 }
+            email: { type: string, format: email, maxLength: 200 }
+        items:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            type: object
+            additionalProperties: false
+            required: [productId, quantity]
+            properties:
+              productId: { type: string, format: uuid }
+              quantity: { type: integer, minimum: 1, maximum: 99 }
+        expectedTotalCents:
+          type: integer
+          description: Total mostrado ao comprador. Só é comparado com o calculado no servidor.
+    OrderStatus:
+      type: string
+      enum: [awaiting_payment, paid, refunded]
+    OrderSummary:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        customerName: { type: string }
+        customerEmail: { type: string }
+        status: { $ref: '#/components/schemas/OrderStatus' }
+        totalCents: { type: integer }
+        currency: { type: string, const: BRL }
+        createdAt: { type: string, format: date-time }
+    Order:
+      allOf:
+        - $ref: '#/components/schemas/OrderSummary'
+        - type: object
+          properties:
+            items:
+              type: array
+              items:
+                type: object
+                properties:
+                  productId: { type: string, format: uuid }
+                  name: { type: string }
+                  unitPriceCents: { type: integer }
+                  quantity: { type: integer }
+            payments:
+              type: array
+              items:
+                type: object
+                properties:
+                  id: { type: string, format: uuid }
+                  status:
+                    type: string
+                    enum:
+                      - creating
+                      - pending
+                      - uncertain
+                      - paid
+                      - failed
+                      - expired
+                      - cancelled
+                      - superseded
+                      - refunded
+                  amountCents: { type: integer }
+                  qrCode: { type: [string, 'null'], description: Pix copia e cola }
+                  payUrl: { type: [string, 'null'] }
+                  createdAt: { type: string, format: date-time }
+            history:
+              type: array
+              items:
+                type: object
+                properties:
+                  type: { type: string }
+                  fromStatus: { type: [string, 'null'] }
+                  toStatus: { type: [string, 'null'] }
+                  source: { type: string }
+                  createdAt: { type: string, format: date-time }
