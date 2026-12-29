@@ -41,7 +41,11 @@ export function fractal(x: number, y: number, period: number, octaves: number, s
 
 type Pixel = (u: number, v: number) => [number, number, number];
 
-export function paint(size: number, pixel: Pixel, options: { color?: boolean; repeat?: number } = {}) {
+export function paint(
+  size: number,
+  pixel: Pixel,
+  options: { color?: boolean; repeat?: number } = {},
+) {
   const data = new Uint8Array(size * size * 4);
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
@@ -79,7 +83,9 @@ export const beanBump = () =>
 
 /** Riscos finos na horizontal, como aço escovado no torno. */
 export const brushedSteel = () =>
-  paint(256, (u, v) => grey(0.35 + 0.4 * noise(0, v * 220, 220, 5) + 0.15 * fractal(u * 8, v * 8, 8, 3, 2)));
+  paint(256, (u, v) =>
+    grey(0.35 + 0.4 * noise(0, v * 220, 220, 5) + 0.15 * fractal(u * 8, v * 8, 8, 3, 2)),
+  );
 
 export const wood = () =>
   paint(
@@ -119,7 +125,11 @@ export const enamel = (base: [number, number, number], speck: [number, number, n
     (u, v) => {
       const tone = 0.93 + 0.07 * fractal(u * 6, v * 6, 6, 3, 8);
       const mask = speckle(u, v, 54, 34, 21);
-      return mix(base.map((c) => c * tone), speck, mask);
+      return mix(
+        base.map((c) => c * tone),
+        speck,
+        mask,
+      );
     },
     { color: true },
   );
@@ -131,7 +141,8 @@ export const paper = () =>
   paint(
     256,
     (u, v) => {
-      const fibre = fractal(u * 40, v * 40, 40, 3, 17) * 0.7 + noise(u * 120, v * 30, 0x4000, 18) * 0.3;
+      const fibre =
+        fractal(u * 40, v * 40, 40, 3, 17) * 0.7 + noise(u * 120, v * 30, 0x4000, 18) * 0.3;
       return mix([0.72, 0.56, 0.38], [0.88, 0.74, 0.55], fibre);
     },
     { color: true },

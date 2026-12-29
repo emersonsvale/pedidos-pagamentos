@@ -293,7 +293,9 @@ export function dripper() {
     const height = (position.getY(i) + 0.65) / 1.3;
     const angle = Math.atan2(z, x);
     const wave =
-      1 + Math.sin(angle * 5 + 1) * 0.012 * height + (fractal(x * 3 + 6, z * 3 + 6, 64, 3) - 0.5) * 0.05 * height;
+      1 +
+      Math.sin(angle * 5 + 1) * 0.012 * height +
+      (fractal(x * 3 + 6, z * 3 + 6, 64, 3) - 0.5) * 0.05 * height;
     position.setXYZ(
       i,
       x * wave,
@@ -328,7 +330,12 @@ export function dripper() {
   grounds.computeVertexNormals();
   const powder = mesh(
     grounds,
-    new THREE.MeshStandardMaterial({ color: 0x241009, roughness: 0.9, bumpMap: softBumps(40, 3), bumpScale: 2 }),
+    new THREE.MeshStandardMaterial({
+      color: 0x241009,
+      roughness: 0.9,
+      bumpMap: softBumps(40, 3),
+      bumpScale: 2,
+    }),
     0.6,
   );
   powder.rotation.x = -Math.PI / 2;
