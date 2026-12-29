@@ -15,6 +15,8 @@ describe('controle de acesso', () => {
     const id = '00000000-0000-4000-8000-000000000000';
     const routes = [
       ['GET', '/api/admin/session'],
+      ['GET', '/api/admin/overview'],
+      ['GET', '/api/admin/customers'],
       ['GET', '/api/admin/orders'],
       ['GET', `/api/admin/orders/${id}`],
       ['GET', '/api/admin/products'],
@@ -87,6 +89,57 @@ describe('operação', () => {
     expect(paid.json().items).toEqual([]);
     const bad = await h.request('GET', '/api/admin/orders?cursor=xx', undefined, session);
     expect(bad.json().error.code).toBe('invalid_cursor');
+  });
+
+  it('resume vendas, produtos mais e menos vendidos e os mais acessados', async () => {
+    const session = await h.loginAdmin();
+    const [coffee, mug] = [await h.product(1000), await h.product(2000)];
+    for (const quantity of [3, 2]) {
+      const order = await h.placeOrder(coffee, quantity);
+      await h.db.query(`UPDATE orders SET status = 'paid' WHERE id = $1`, [order.id]);
+    }
+    await h.placeOrder(mug, 1);
+    for (const id of [mug.id, mug.id, coffee.id, '00000000-0000-4000-8000-000000000000']) {
+      expect((await h.request('POST', `/api/products/${id}/views`)).statusCode).toBe(204);
+    }
+
+    const url = '/api/admin/overview?days=7';
+    const report = (await h.request('GET', url, undefined, session)).json();
+    expect(report.current).toEqual({ revenueCents: 5000, paidOrders: 2, orders: 3 });
+    expect(report.previous).toEqual({ revenueCents: 0, paidOrders: 0, orders: 0 });
+    expect(report.daily).toHaveLength(7);
+    expect(report.daily.at(-1)).toMatchObject({ revenueCents: 5000, paidOrders: 2 });
+    expect(report.bestSellers).toEqual([
+      expect.objectContaining({ id: coffee.id, sold: 5, revenueCents: 5000, views: 1 }),
+    ]);
+    expect(report.worstSellers[0]).toMatchObject({ id: mug.id, sold: 0 });
+    expect(report.mostViewed.map((p: { id: string }) => p.id)).toEqual([mug.id, coffee.id]);
+
+    const bad = await h.request('GET', '/api/admin/overview?days=5', undefined, session);
+    expect(bad.statusCode).toBe(400);
+  });
+
+  it('agrupa clientes pelo e-mail, busca e pagina', async () => {
+    const session = await h.loginAdmin();
+    const [first] = [await h.placeOrder(), await h.placeOrder(), await h.placeOrder()];
+    await h.db.query(
+      `UPDATE orders SET customer_name = 'Outra 100%', customer_email = 'OUTRA@example.com' WHERE id = $1`,
+      [first.id],
+    );
+    const get = async (query: string) =>
+      (await h.request('GET', `/api/admin/${query}`, undefined, session)).json();
+
+    const page = await get('customers?limit=1');
+    expect(page.items).toEqual([
+      expect.objectContaining({ email: 'teste@example.com', orders: 2, paidCents: 0 }),
+    ]);
+    const next = await get(`customers?limit=1&cursor=${page.nextCursor}`);
+    expect(next.items[0]).toMatchObject({ email: 'outra@example.com', orders: 1 });
+    expect(next.nextCursor).toBeNull();
+
+    expect((await get('customers?search=0%25')).items).toHaveLength(1);
+    expect((await get('customers?search=_')).items).toHaveLength(0);
+    expect((await get('orders?email=outra@example.com')).items).toHaveLength(1);
   });
 
   it('responde aos health checks e devolve o id de correlação', async () => {

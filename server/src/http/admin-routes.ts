@@ -3,12 +3,16 @@ import { z } from 'zod';
 import { getOrder, listOrders, orderStatus } from '../domain/orders.js';
 import { pageQuery } from '../domain/pagination.js';
 import { createProduct, listProducts, productInput, updateProduct } from '../domain/products.js';
+import { customersQuery, getOverview, listCustomers, overviewQuery } from '../domain/reports.js';
 import { AdminAuth } from './admin-auth.js';
 import type { Deps } from './app.js';
 
 const idParam = z.object({ id: z.uuid() });
 const loginInput = z.strictObject({ email: z.string().max(200), password: z.string().max(200) });
-const ordersQuery = pageQuery.extend({ status: orderStatus.optional() });
+const ordersQuery = pageQuery.extend({
+  status: orderStatus.optional(),
+  email: z.string().max(200).optional(),
+});
 
 export const adminRoutes =
   ({ env, db }: Deps): FastifyPluginAsync =>
@@ -34,6 +38,13 @@ export const adminRoutes =
         await auth.logout(request, reply);
         return reply.status(204).send();
       });
+
+      secured.get('/overview', async (request) =>
+        getOverview(db, overviewQuery.parse(request.query).days),
+      );
+      secured.get('/customers', async (request) =>
+        listCustomers(db, customersQuery.parse(request.query)),
+      );
 
       secured.get('/orders', async (request) => listOrders(db, ordersQuery.parse(request.query)));
       secured.get('/orders/:id', async (request) => getOrder(db, idParam.parse(request.params).id));

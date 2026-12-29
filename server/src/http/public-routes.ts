@@ -6,6 +6,7 @@ import { isOrderToken, orderToken } from '../domain/order-token.js';
 import { createOrder, getOrder, orderInput } from '../domain/orders.js';
 import { pageQuery } from '../domain/pagination.js';
 import { getActiveProduct, listProducts } from '../domain/products.js';
+import { countView } from '../domain/reports.js';
 import type { Deps } from './app.js';
 
 const idParam = z.object({ id: z.uuid() });
@@ -36,6 +37,11 @@ export const publicRoutes =
     app.get('/products/:id', async (request) =>
       getActiveProduct(db, idParam.parse(request.params).id),
     );
+
+    app.post('/products/:id/views', async (request, reply) => {
+      await countView(db, idParam.parse(request.params).id);
+      return reply.status(204).send();
+    });
 
     app.post('/orders', writeLimit, async (request, reply) => {
       const key = z.uuid().safeParse(request.headers['idempotency-key']);

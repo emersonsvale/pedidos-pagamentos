@@ -94,8 +94,9 @@ export async function createHarness() {
     expectedTotalCents: item.priceCents * quantity,
   });
 
-  const placeOrder = async () => {
-    const response = await request('POST', '/api/orders', orderBody(await product()), {
+  const placeOrder = async (item?: Product, quantity?: number) => {
+    const body = orderBody(item ?? (await product()), quantity);
+    const response = await request('POST', '/api/orders', body, {
       'idempotency-key': randomUUID(),
     });
     const { order, accessToken } = response.json();
@@ -139,7 +140,7 @@ export async function createHarness() {
       simulator.failures.length = 0;
       simulator.payCalls = 0;
       await db.query(`TRUNCATE products, orders, order_items, payments, order_events,
-        webhook_inbox, admin_sessions RESTART IDENTITY`);
+        webhook_inbox, admin_sessions, product_views RESTART IDENTITY`);
     },
     close: async () => {
       await app.close();

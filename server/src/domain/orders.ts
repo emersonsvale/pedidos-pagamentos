@@ -246,15 +246,16 @@ export async function getOrder(db: Db, id: string): Promise<OrderDetail> {
 
 export async function listOrders(
   db: Db,
-  options: { limit: number; cursor?: string; status?: OrderStatus },
+  options: { limit: number; cursor?: string; status?: OrderStatus; email?: string },
 ): Promise<Page<OrderSummary>> {
   const [at, id] = decodeCursor(options.cursor);
   const result = await db.query<OrderSummary & { cursor_at: string }>(
     `SELECT ${SUMMARY}, created_at::text AS cursor_at FROM orders
      WHERE ($1::text IS NULL OR status = $1)
+       AND ($5::text IS NULL OR lower(customer_email) = lower($5))
        AND ($2::timestamptz IS NULL OR (created_at, id) < ($2::timestamptz, $3::uuid))
      ORDER BY orders.created_at DESC, id DESC LIMIT $4`,
-    [options.status ?? null, at, id, options.limit + 1],
+    [options.status ?? null, at, id, options.limit + 1, options.email ?? null],
   );
   const { rows, nextCursor } = toPage(result.rows, options.limit);
   return { items: rows.map(({ cursor_at: _, ...order }) => order), nextCursor };
