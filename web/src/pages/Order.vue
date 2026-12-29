@@ -1,0 +1,149 @@
+<script setup lang="ts">
+import QRCode from 'qrcode';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import { api, ApiError, messageOf, type OrderDetail } from '../api';
+import OrderInfo from '../components/OrderInfo.vue';
+import { statusLabel } from '../format';
+import { savedOrders } from '../storage';
+
+const props = defineProps<{ id: string }>();
+const POLL_MS = 3000;
+
+const headers = { 'x-order-token': savedOrders().find((o) => o.id === props.id)?.token ?? '' };
+const order = ref<OrderDetail>();
+const loadError = ref('');
+const cpf = ref('');
+const paying = ref(false);
+const payError = ref('');
+const copied = ref(false);
+const qrImage = ref('');
+let timer: number | undefined;
+
+const payment = computed(() => order.value?.payments[0]);
+const qrCode = computed(() => (payment.value?.status === 'pending' ? payment.value.qrCode : null));
+const waiting = computed(() => order.value?.status === 'awaiting_payment');
+
+watch(qrCode, async (code) => {
+  copied.value = false;
+  qrImage.value = code ? await QRCode.toDataURL(code, { width: 440, margin: 1 }) : '';
+});
+
+async function refresh() {
+  clearTimeout(timer);
+  try {
+    order.value = await api<OrderDetail>('GET', `/orders/${props.id}`, { headers });
+    loadError.value = '';
+  } catch (error) {
+    loadError.value =
+      error instanceof ApiError && error.status === 404
+        ? 'Não encontramos este pedido neste navegador.'
+        : messageOf(error);
+  }
+  const lost = !order.value && loadError.value;
+  if (!lost && waiting.value && payment.value) timer = window.setTimeout(refresh, POLL_MS);
+}
+onMounted(refresh);
+onUnmounted(() => clearTimeout(timer));
+
+async function pay() {
+  paying.value = true;
+  payError.value = '';
+  try {
+    order.value = await api<OrderDetail>('POST', `/orders/${props.id}/payments`, {
+      headers,
+      body: { cpf: cpf.value },
+    });
+    cpf.value = '';
+  } catch (error) {
+    payError.value = messageOf(error);
+  } finally {
+    paying.value = false;
+    await refresh();
+  }
+}
+
+async function copy() {
+  if (!qrCode.value) return;
+  try {
+    await navigator.clipboard.writeText(qrCode.value);
+    copied.value = true;
+  } catch {
+    payError.value = 'O navegador não deixou copiar. Selecione o código e copie.';
+  }
+}
+</script>
+
+<template>
+  <p v-if="loadError" class="notice error" role="alert">
+    {{ loadError }} <button class="link" @click="refresh">Tentar de novo</button>
+  </p>
+  <p v-if="!order && !loadError" role="status">Carregando pedido…</p>
+
+  <template v-if="order">
+    <h1>Seu pedido</h1>
+    <p role="status">
+      <span class="badge" :data-status="order.status">{{ statusLabel(order.status) }}</span>
+    </p>
+    <div class="order">
+      <section class="panel" aria-label="Pagamento">
+        <template v-if="order.status === 'paid'">
+          <h2>Pagamento confirmado</h2>
+          <p>Obrigado, {{ order.customerName }}. Recebemos o seu Pix.</p>
+        </template>
+        <template v-else-if="order.status === 'refunded'">
+          <h2>Pagamento devolvido</h2>
+          <p>O valor deste pedido foi reembolsado.</p>
+        </template>
+        <template v-else-if="qrCode">
+          <h2>Pague com Pix</h2>
+          <img
+            v-if="qrImage"
+            :src="qrImage"
+            alt="QR code do Pix"
+            class="qr"
+            width="220"
+            height="220"
+          />
+          <label>
+            Pix copia e cola
+            <textarea readonly rows="2" :value="qrCode" />
+          </label>
+          <button class="primary" @click="copy">
+            {{ copied ? 'Código copiado' : 'Copiar código' }}
+          </button>
+          <p v-if="payment?.payUrl">
+            <a :href="payment.payUrl" target="_blank" rel="noopener noreferrer">
+              Abrir página de pagamento
+            </a>
+          </p>
+          <p class="muted">Esta tela muda sozinha quando o pagamento cair.</p>
+        </template>
+        <p v-else-if="payment?.status === 'creating'" role="status">Gerando o seu Pix…</p>
+        <form v-else @submit.prevent="pay">
+          <h2>Pagar com Pix</h2>
+          <p v-if="payment && !payError" class="notice">{{ statusLabel(payment.status) }}.</p>
+          <label>
+            CPF de quem vai pagar
+            <input
+              v-model="cpf"
+              required
+              inputmode="numeric"
+              autocomplete="off"
+              pattern="\d{3}\.?\d{3}\.?\d{3}-?\d{2}"
+              title="Digite os 11 números do CPF"
+              aria-describedby="cpf-help"
+            />
+          </label>
+          <p id="cpf-help" class="muted">
+            O provedor de pagamento exige. Nós não guardamos. Para testar: 11032341882.
+          </p>
+          <button class="primary" :disabled="paying">
+            {{ paying ? 'Gerando Pix…' : payment ? 'Gerar novo Pix' : 'Gerar Pix' }}
+          </button>
+        </form>
+        <p v-if="payError" class="notice error" role="alert">{{ payError }}</p>
+      </section>
+      <section class="panel" aria-label="Detalhes"><OrderInfo :order="order" /></section>
+    </div>
+  </template>
+</template>

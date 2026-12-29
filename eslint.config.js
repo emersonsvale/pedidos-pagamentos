@@ -10,5 +10,14 @@ export default ts.config(
   ...vue.configs['flat/essential'],
   { files: ['web/**'], languageOptions: { globals: globals.browser } },
   { files: ['**/*.vue'], languageOptions: { parserOptions: { parser: ts.parser } } },
-  { rules: { 'vue/multi-word-component-names': 'off' } },
+  {
+    rules: {
+      'vue/multi-word-component-names': 'off',
+      // Permite descartar um campo ao desestruturar: const { senha: _, ...resto }
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        { varsIgnorePattern: '^_$', ignoreRestSiblings: true, argsIgnorePattern: '^_' },
+      ],
+    },
+  },
 );
