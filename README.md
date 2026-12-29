@@ -1,6 +1,30 @@
-# Pedidos e pagamentos
+# Torra: pedidos e pagamentos
 
-Loja de café fictícia (Torra) com catálogo, pedidos, cobrança Pix pela Pagsmile e área administrativa. O foco é o caminho do dinheiro: o que acontece quando o comprador clica duas vezes, quando o provedor não responde, quando a notificação se perde, chega repetida ou é falsa.
+[![CI](https://github.com/emersonsvale/pedidos-pagamentos/actions/workflows/ci.yml/badge.svg)](https://github.com/emersonsvale/pedidos-pagamentos/actions/workflows/ci.yml)
+
+![Página inicial da loja Torra, com a foto de um café sendo coado](docs/imagens/abertura.webp)
+
+Loja de café fictícia com catálogo, pedidos, cobrança Pix pela Pagsmile e área administrativa. O foco é o caminho do dinheiro: o que acontece quando o comprador clica duas vezes, quando o provedor não responde, quando a notificação se perde, chega repetida ou é falsa.
+
+| Loja                                                                              | Pagamento                                                                          |
+| --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| ![Vitrine de produtos com o painel do pedido ao lado](docs/imagens/produtos.webp) | ![Pedido aguardando pagamento, com QR code Pix e histórico](docs/imagens/pix.webp) |
+| **Admin: visão geral**                                                            | **Admin: pedidos**                                                                 |
+| ![Faturamento, gráfico por dia e produtos mais vendidos](docs/imagens/admin.webp) | ![Lista de pedidos com a situação de cada um](docs/imagens/admin-pedidos.webp)     |
+
+Os pedidos e clientes das imagens são inventados.
+
+## Índice
+
+- [Rodar em um comando](#rodar-em-um-comando)
+- [Stack](#stack)
+- [Arquitetura](#arquitetura), [decisões](#decisões-adrs) e [modelo de dados](#modelo-de-dados)
+- [Desenvolvimento sem Docker](#desenvolvimento-sem-docker), [configuração](#configuração) e [testes](#testes-e-verificações)
+- [Integração de pagamento](#integração-de-pagamento)
+- [Deploy](#deploy)
+- [Limitações conhecidas](#limitações-conhecidas)
+- [Acessibilidade e interface](#acessibilidade-e-interface)
+- [Uso de inteligência artificial](#uso-de-inteligência-artificial)
 
 ## Rodar em um comando
 
