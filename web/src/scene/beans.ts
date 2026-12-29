@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { beanGeometry, setUpLight } from './models';
+import { beanGeometry, beanMaterial, cherryGeometry, cherryMaterial, setUpLight } from './models';
 import { animateWhileVisible, reducedMotion } from './motion';
 
 interface Body {
@@ -22,24 +22,20 @@ export function startBeans(canvas: HTMLCanvasElement, stage: HTMLElement) {
   const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 60);
   camera.position.z = 16;
 
+  // Luz de sol, de um lado só: a sombra dentro do sulco é o que dá volume ao grão.
+  const sun = new THREE.DirectionalLight(0xfff0d8, 2.6);
+  sun.position.set(-5, 6, 7);
+  scene.add(sun);
+
   const small = stage.clientWidth < 700;
   const kinds = [
-    { count: small ? 26 : 58, geometry: beanGeometry(28), color: 0x5a2a16, roughness: 0.32 },
-    {
-      count: small ? 6 : 13,
-      geometry: new THREE.SphereGeometry(0.82, 28, 28),
-      color: 0xd4183f,
-      roughness: 0.16,
-    },
-  ].map(({ count, geometry, color, roughness }) => {
-    const mesh = new THREE.InstancedMesh(
-      geometry,
-      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness }),
-      count,
-    );
+    { count: small ? 26 : 58, geometry: beanGeometry(), material: beanMaterial() },
+    { count: small ? 6 : 13, geometry: cherryGeometry(), material: cherryMaterial() },
+  ].map(({ count, geometry, material }) => {
+    const mesh = new THREE.InstancedMesh(geometry, material, count);
     const tint = new THREE.Color();
     const bodies = Array.from({ length: count }, (_, i): Body => {
-      mesh.setColorAt(i, tint.set(color).offsetHSL(0, 0, random(-0.035, 0.045)));
+      mesh.setColorAt(i, tint.setScalar(random(0.75, 1.3)));
       return {
         position: new THREE.Vector3(random(-1, 1), random(-1, 1), random(-5, 5)),
         velocity: new THREE.Vector3(),

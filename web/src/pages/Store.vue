@@ -106,10 +106,10 @@ async function submit() {
 <template>
   <div>
     <section class="hero" aria-labelledby="hero-title">
+      <BeanStage />
       <h1 id="hero-title" aria-label="Torra">
         <span v-for="(letter, index) in 'TORRA'" :key="index" aria-hidden="true">{{ letter }}</span>
       </h1>
-      <BeanStage />
       <div class="hero-copy">
         <p>Café especial e tudo o que você precisa para preparar em casa. Pague com Pix.</p>
         <a class="button primary" href="#produtos">Escolher meu café</a>

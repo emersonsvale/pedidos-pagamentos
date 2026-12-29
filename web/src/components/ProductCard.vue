@@ -1,38 +1,60 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, ref } from 'vue';
 import type { Product } from '../api';
 import { brl } from '../format';
+import { photoOf } from '../photos';
+import { reducedMotion } from '../scene/motion';
 
 const props = defineProps<{ product: Product; quantity: number }>();
 const emit = defineEmits<{ change: [delta: number, from: Element] }>();
 
-const card = ref<HTMLElement>();
-const canvas = ref<HTMLCanvasElement>();
-let stage: { spin(): void; dispose(): void } | undefined;
-let gone = false;
+const photo = computed(() => photoOf(props.product.sku));
+const frame = ref<HTMLElement>();
 
-onMounted(async () => {
-  try {
-    const { startProduct } = await import('../scene/product-stage');
-    if (!gone) stage = startProduct(canvas.value!, card.value!, props.product.sku);
-  } catch (error) {
-    console.warn('Produto em 3D indisponível', error);
-  }
-});
-onBeforeUnmount(() => {
-  gone = true;
-  stage?.dispose();
-});
+/** A foto se inclina na direção do ponteiro, como um cartão na mão. */
+function tilt(event: PointerEvent) {
+  if (event.pointerType !== 'mouse' || reducedMotion()) return;
+  const card = event.currentTarget as HTMLElement;
+  const box = card.getBoundingClientRect();
+  card.style.setProperty('--x', String((event.clientX - box.left) / box.width - 0.5));
+  card.style.setProperty('--y', String((event.clientY - box.top) / box.height - 0.5));
+}
+function rest(event: PointerEvent) {
+  const card = event.currentTarget as HTMLElement;
+  card.style.setProperty('--x', '0');
+  card.style.setProperty('--y', '0');
+}
 
 function change(delta: number, event: MouseEvent) {
-  if (delta > 0) stage?.spin();
+  if (delta > 0 && !reducedMotion()) {
+    frame.value?.animate(
+      [
+        { scale: '1' },
+        { scale: '0.93 0.88', offset: 0.25 },
+        { scale: '1.04 1.07', offset: 0.6 },
+        { scale: '1' },
+      ],
+      { duration: 520, easing: 'ease-out' },
+    );
+  }
   emit('change', delta, event.currentTarget as Element);
 }
 </script>
 
 <template>
-  <li ref="card" class="product">
-    <canvas ref="canvas" aria-hidden="true" />
+  <li class="product" @pointermove="tilt" @pointerleave="rest">
+    <div ref="frame" class="photo">
+      <img
+        v-if="photo"
+        :src="photo"
+        :alt="product.name"
+        width="800"
+        height="800"
+        loading="lazy"
+        decoding="async"
+      />
+      <span v-else aria-hidden="true">{{ product.name.charAt(0) }}</span>
+    </div>
     <h3>{{ product.name }}</h3>
     <p>{{ product.description }}</p>
     <div class="row">

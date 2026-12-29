@@ -128,6 +128,12 @@ small {
   background-size: 100% 3px;
 }
 
+/* Na loja os grãos caem por trás do menu: o fundo sólido mantém os links legíveis. */
+.top:has(+ * .hero),
+.top:has(~ * .hero) {
+  background: linear-gradient(var(--yellow) 78%, transparent);
+}
+
 /* Abertura */
 .hero {
   position: relative;
@@ -146,6 +152,9 @@ small {
   padding-bottom: 12svh;
   font: 900 min(27vw, 52svh) / 0.8 var(--display);
   letter-spacing: -0.03em;
+  /* Contorno na cor do fundo: a letra continua nítida com grão passando atrás. */
+  -webkit-text-stroke: 0.07em var(--yellow);
+  paint-order: stroke fill;
   cursor: default;
 }
 .hero h1 span {
@@ -225,6 +234,7 @@ small {
   top: 0;
   height: 100svh;
   overflow: hidden;
+  background: var(--back, var(--yellow));
 }
 .ritual canvas {
   position: absolute;
@@ -238,12 +248,14 @@ small {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 11svh clamp(1rem, 4vw, 2.5rem) 7svh;
+  padding: 9svh clamp(1rem, 4vw, 2.5rem) 7svh;
   opacity: 0;
 }
 .ritual h2 {
-  font: 900 min(25vw, 42svh) / 0.8 var(--display);
+  font: 900 min(25vw, 34svh) / 0.8 var(--display);
   letter-spacing: -0.03em;
+  -webkit-text-stroke: 0.07em var(--back, var(--yellow));
+  paint-order: stroke fill;
   text-align: center;
   white-space: nowrap;
 }
@@ -272,24 +284,49 @@ small {
 .product {
   display: flex;
   flex-direction: column;
-  padding: 1.25rem;
+  padding: 0.6rem 0.6rem 1.1rem;
   border-radius: 28px;
   background: var(--blush);
+  transform: perspective(900px) rotateX(calc(var(--y, 0) * -7deg)) rotateY(calc(var(--x, 0) * 9deg));
   transition:
     background 0.35s,
-    transform 0.5s var(--spring);
+    transform 0.35s ease-out;
 }
 .product:hover {
   background: var(--yellow);
-  transform: translateY(-6px);
 }
-.product canvas {
+.photo {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  aspect-ratio: 1;
+  margin-bottom: 1rem;
+  border-radius: 20px;
+  background: var(--yellow);
+}
+.photo img {
+  display: block;
   width: 100%;
-  aspect-ratio: 6 / 5;
+  height: 100%;
+  object-fit: cover;
+  transform: translate(calc(var(--x, 0) * -5%), calc(var(--y, 0) * -5%));
+  transition:
+    transform 0.35s ease-out,
+    scale 0.9s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.product:hover .photo img {
+  scale: 1.12;
+}
+.photo span {
+  font: 900 9rem var(--display);
+  font-stretch: 140%;
+}
+.product > :not(.photo) {
+  margin-inline: 0.65rem;
 }
 .product p {
   flex: 1;
-  margin: 0.35rem 0 1.1rem;
+  margin-block: 0.35rem 1.1rem;
 }
 .product .row {
   min-height: 2.9rem;

@@ -33,13 +33,13 @@ onBeforeUnmount(() => {
 <template>
   <section ref="section" class="ritual" aria-label="Do grão à xícara">
     <div class="ritual-stage">
+      <canvas ref="canvas" aria-hidden="true" />
       <ol>
         <li v-for="step in STEPS" :key="step.word">
           <h2>{{ step.word }}</h2>
           <p>{{ step.text }}</p>
         </li>
       </ol>
-      <canvas ref="canvas" aria-hidden="true" />
     </div>
   </section>
 </template>
