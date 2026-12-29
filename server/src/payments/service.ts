@@ -152,6 +152,9 @@ export class PaymentService {
     charge?: { tradeNo: string; providerStatus: string; qrCode: string; payUrl: string | null },
   ): Promise<void> {
     return transaction(this.db, async (tx) => {
+      // Toda transação trava o pedido antes da cobrança. Sem isto, a chave estrangeira do evento
+      // travaria o pedido por último e haveria deadlock com um clique simultâneo.
+      await tx.query('SELECT 1 FROM orders WHERE id = $1 FOR UPDATE', [payment.order_id]);
       const { rowCount } = await tx.query(
         `UPDATE payments SET status = $2, trade_no = COALESCE($3, trade_no),
            provider_status = COALESCE($4, provider_status), qr_code = $5, pay_url = $6,
@@ -181,7 +184,7 @@ export class PaymentService {
 
   private apply(state: ChargeState, source: string, ctx: Context): Promise<void> {
     return transaction(this.db, async (tx) => {
-      // Mesma ordem de locks do claim (pedido, depois cobrança), para não haver deadlock.
+      // Trava o pedido antes da cobrança, como em todas as outras transações.
       const orders = await tx.query<OrderRow>(
         `SELECT o.* FROM orders o JOIN payments p ON p.order_id = o.id
          WHERE p.out_trade_no = $1 FOR UPDATE OF o`,
