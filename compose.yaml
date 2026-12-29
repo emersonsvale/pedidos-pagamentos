@@ -6,6 +6,7 @@ x-app: &app
   environment: &env
     NODE_ENV: production
     DATABASE_URL: postgres://app:app@db:5432/pedidos
+    RABBITMQ_URL: amqp://app:app@rabbitmq:5672
     # Endereço que o simulador usa para avisar a aplicação, dentro da rede do Compose.
     PUBLIC_URL: http://app:3000
     COOKIE_SECURE: 'false'
@@ -16,6 +17,8 @@ x-app: &app
     PAGSMILE_BASE_URL: http://simulator:4000
     PAGSMILE_APP_ID: app_simulador
     PAGSMILE_SECURITY_KEY: chave_simulador
+    # Enche o painel com pedidos inventados, só se o banco não tiver nenhum.
+    DEMO_ORDERS: 'true'
 
 services:
   db:
@@ -30,6 +33,18 @@ services:
       test: ['CMD-SHELL', 'pg_isready -U app -d pedidos']
       interval: 3s
       retries: 20
+
+  # Painel das filas: http://localhost:15672 (app / app)
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    # O nome fixo mantém as filas quando o contêiner é recriado.
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: app
+      RABBITMQ_DEFAULT_PASS: app
+    volumes:
+      - rabbitmq:/var/lib/rabbitmq
+    ports: ['127.0.0.1:15672:15672']
 
   setup:
     <<: *app
@@ -52,6 +67,9 @@ services:
     depends_on:
       setup: { condition: service_completed_successfully }
       simulator: { condition: service_started }
+      # Só a ordem de partida: a loja vende mesmo com o RabbitMQ fora.
+      rabbitmq: { condition: service_started }
 
 volumes:
   db:
+  rabbitmq:

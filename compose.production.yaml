@@ -1,0 +1,76 @@
+# Demonstração pública em um servidor só, por exemplo com o Coolify. O proxy do servidor cuida do
+# HTTPS e aponta um domínio para "app" (porta 3000) e outro para "simulator" (porta 4000).
+# Nenhuma porta é aberta no servidor. Todas as variáveis abaixo são obrigatórias.
+x-app: &app
+  build: .
+  image: pedidos-pagamentos
+  restart: unless-stopped
+  environment: &env
+    NODE_ENV: production
+    DATABASE_URL: postgres://app:${POSTGRES_PASSWORD:?}@db:5432/pedidos
+    RABBITMQ_URL: amqp://app:${RABBITMQ_PASSWORD:?}@rabbitmq:5672
+    PUBLIC_URL: ${PUBLIC_URL:?}
+    COOKIE_SECURE: 'true'
+    TRUST_PROXY: '1'
+    ORDER_TOKEN_SECRET: ${ORDER_TOKEN_SECRET:?}
+    ADMIN_EMAIL: ${ADMIN_EMAIL:?}
+    ADMIN_PASSWORD: ${ADMIN_PASSWORD:?}
+    PAGSMILE_BASE_URL: http://simulator:4000
+    PAGSMILE_APP_ID: app_simulador
+    PAGSMILE_SECURITY_KEY: ${SIMULATOR_KEY:?}
+    DEMO_ORDERS: 'true'
+  mem_limit: 256m
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: pedidos
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U app -d pedidos']
+      interval: 5s
+      retries: 20
+    mem_limit: 256m
+
+  rabbitmq:
+    image: rabbitmq:4-alpine
+    restart: unless-stopped
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: app
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?}
+    volumes:
+      - rabbitmq:/var/lib/rabbitmq
+    mem_limit: 512m
+
+  setup:
+    <<: *app
+    restart: 'no'
+    command: sh -c "node server/dist/db/migrate-cli.js && node server/dist/db/seed-cli.js"
+    healthcheck: { disable: true }
+    depends_on:
+      db: { condition: service_healthy }
+
+  simulator:
+    <<: *app
+    command: node server/dist/simulator/main.js
+    environment:
+      <<: *env
+      SIMULATOR_PUBLIC_URL: ${SIMULATOR_PUBLIC_URL:?}
+    healthcheck: { disable: true }
+
+  app:
+    <<: *app
+    depends_on:
+      setup: { condition: service_completed_successfully }
+      simulator: { condition: service_started }
+      rabbitmq: { condition: service_started }
+
+volumes:
+  db:
+  rabbitmq:
