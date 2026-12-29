@@ -2,8 +2,10 @@
 import QRCode from 'qrcode';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { api, ApiError, messageOf, type OrderDetail } from '../api';
+import CoffeeCup from '../components/CoffeeCup.vue';
 import OrderInfo from '../components/OrderInfo.vue';
 import { statusLabel } from '../format';
+import { pourOverScreen } from '../scene/pour';
 import { savedOrders } from '../storage';
 
 const props = defineProps<{ id: string }>();
@@ -31,7 +33,13 @@ watch(qrCode, async (code) => {
 async function refresh() {
   clearTimeout(timer);
   try {
-    order.value = await api<OrderDetail>('GET', `/orders/${props.id}`, { headers });
+    const next = await api<OrderDetail>('GET', `/orders/${props.id}`, { headers });
+    // A troca para "pago" acontece com a tela coberta de café.
+    if (order.value && waiting.value && next.status === 'paid') {
+      pourOverScreen(() => (order.value = next));
+      return;
+    }
+    order.value = next;
     loadError.value = '';
   } catch (error) {
     loadError.value =
@@ -74,76 +82,81 @@ async function copy() {
 </script>
 
 <template>
-  <p v-if="loadError" class="notice error" role="alert">
-    {{ loadError }} <button class="link" @click="refresh">Tentar de novo</button>
-  </p>
-  <p v-if="!order && !loadError" role="status">Carregando pedido…</p>
-
-  <template v-if="order">
-    <h1>Seu pedido</h1>
-    <p role="status">
-      <span class="badge" :data-status="order.status">{{ statusLabel(order.status) }}</span>
+  <div class="wrap page">
+    <p v-if="loadError" class="notice error" role="alert">
+      {{ loadError }} <button class="link" @click="refresh">Tentar de novo</button>
     </p>
-    <div class="order">
-      <section class="panel" aria-label="Pagamento">
-        <template v-if="order.status === 'paid'">
-          <h2>Pagamento confirmado</h2>
-          <p>Obrigado, {{ order.customerName }}. Recebemos o seu Pix.</p>
-        </template>
-        <template v-else-if="order.status === 'refunded'">
-          <h2>Pagamento devolvido</h2>
-          <p>O valor deste pedido foi reembolsado.</p>
-        </template>
-        <template v-else-if="qrCode">
-          <h2>Pague com Pix</h2>
-          <img
-            v-if="qrImage"
-            :src="qrImage"
-            alt="QR code do Pix"
-            class="qr"
-            width="220"
-            height="220"
-          />
-          <label>
-            Pix copia e cola
-            <textarea readonly rows="2" :value="qrCode" />
-          </label>
-          <button class="primary" @click="copy">
-            {{ copied ? 'Código copiado' : 'Copiar código' }}
-          </button>
-          <p v-if="payment?.payUrl">
-            <a :href="payment.payUrl" target="_blank" rel="noopener noreferrer">
-              Abrir página de pagamento
-            </a>
-          </p>
-          <p class="muted">Esta tela muda sozinha quando o pagamento cair.</p>
-        </template>
-        <p v-else-if="payment?.status === 'creating'" role="status">Gerando o seu Pix…</p>
-        <form v-else @submit.prevent="pay">
-          <h2>Pagar com Pix</h2>
-          <p v-if="payment && !payError" class="notice">{{ statusLabel(payment.status) }}.</p>
-          <label>
-            CPF de quem vai pagar
-            <input
-              v-model="cpf"
-              required
-              inputmode="numeric"
-              autocomplete="off"
-              pattern="\d{3}\.?\d{3}\.?\d{3}-?\d{2}"
-              title="Digite os 11 números do CPF"
-              aria-describedby="cpf-help"
+    <p v-if="!order && !loadError" role="status">Carregando pedido…</p>
+
+    <template v-if="order">
+      <div class="status" :data-status="order.status">
+        <CoffeeCup
+          :level="order.status === 'paid' ? 1 : qrCode ? 0.45 : 0.12"
+          :dripping="!!qrCode && waiting"
+        />
+        <h1 role="status">{{ statusLabel(order.status) }}</h1>
+      </div>
+      <div class="order">
+        <section class="panel" aria-label="Pagamento">
+          <template v-if="order.status === 'paid'">
+            <h2>Pagamento confirmado</h2>
+            <p>Obrigado, {{ order.customerName }}. Recebemos o seu Pix.</p>
+          </template>
+          <template v-else-if="order.status === 'refunded'">
+            <h2>Pagamento devolvido</h2>
+            <p>O valor deste pedido foi reembolsado.</p>
+          </template>
+          <template v-else-if="qrCode">
+            <h2>Pague com Pix</h2>
+            <img
+              v-if="qrImage"
+              :src="qrImage"
+              alt="QR code do Pix"
+              class="qr"
+              width="220"
+              height="220"
             />
-          </label>
-          <p id="cpf-help" class="muted">
-            O provedor de pagamento exige. Nós não guardamos. Para testar: 11032341882.
-          </p>
-          <button class="primary" :disabled="paying">
-            {{ paying ? 'Gerando Pix…' : payment ? 'Gerar novo Pix' : 'Gerar Pix' }}
-          </button>
-        </form>
-        <p v-if="payError" class="notice error" role="alert">{{ payError }}</p>
-      </section>
-      <section class="panel" aria-label="Detalhes"><OrderInfo :order="order" /></section>
-    </div>
-  </template>
+            <label>
+              Pix copia e cola
+              <textarea readonly rows="2" :value="qrCode" />
+            </label>
+            <button class="primary" @click="copy">
+              {{ copied ? 'Código copiado' : 'Copiar código' }}
+            </button>
+            <p v-if="payment?.payUrl">
+              <a :href="payment.payUrl" target="_blank" rel="noopener noreferrer">
+                Abrir página de pagamento
+              </a>
+            </p>
+            <p class="muted">Esta tela muda sozinha quando o pagamento cair.</p>
+          </template>
+          <p v-else-if="payment?.status === 'creating'" role="status">Gerando o seu Pix…</p>
+          <form v-else @submit.prevent="pay">
+            <h2>Pagar com Pix</h2>
+            <p v-if="payment && !payError" class="notice">{{ statusLabel(payment.status) }}.</p>
+            <label>
+              CPF de quem vai pagar
+              <input
+                v-model="cpf"
+                required
+                inputmode="numeric"
+                autocomplete="off"
+                pattern="\d{3}\.?\d{3}\.?\d{3}-?\d{2}"
+                title="Digite os 11 números do CPF"
+                aria-describedby="cpf-help"
+              />
+            </label>
+            <p id="cpf-help" class="muted">
+              O provedor de pagamento exige. Nós não guardamos. Para testar: 11032341882.
+            </p>
+            <button class="primary" :disabled="paying">
+              {{ paying ? 'Gerando Pix…' : payment ? 'Gerar novo Pix' : 'Gerar Pix' }}
+            </button>
+          </form>
+          <p v-if="payError" class="notice error" role="alert">{{ payError }}</p>
+        </section>
+        <section class="panel" aria-label="Detalhes"><OrderInfo :order="order" /></section>
+      </div>
+    </template>
+  </div>
 </template>
