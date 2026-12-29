@@ -1,0 +1,32 @@
+# EKS, com RDS e Amazon MQ criados em infra/terraform. O segredo "app" vem do Secrets Manager
+# (veja ../../cluster). Troque a conta, o domínio e a etiqueta da imagem pelos do ambiente.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: pedidos
+resources:
+  - ../../base
+  - ingress.yaml
+configMapGenerator:
+  - name: config
+    behavior: merge
+    literals:
+      - PUBLIC_URL=https://loja.example.com
+      # Certificados públicos da AWS, para conferir a identidade do RDS.
+      - NODE_EXTRA_CA_CERTS=/etc/rds/rds-ca-sa-east-1.pem
+  - name: rds-ca
+    files: [rds-ca-sa-east-1.pem]
+    options:
+      labels: { stage: setup }
+images:
+  - name: pedidos-pagamentos
+    newName: 123456789012.dkr.ecr.sa-east-1.amazonaws.com/pedidos
+    newTag: latest-commit
+patches:
+  - target: { kind: Deployment|Job }
+    patch: |
+      - op: add
+        path: /spec/template/spec/volumes
+        value: [{ name: rds-ca, configMap: { name: rds-ca } }]
+      - op: add
+        path: /spec/template/spec/containers/0/volumeMounts
+        value: [{ name: rds-ca, mountPath: /etc/rds, readOnly: true }]

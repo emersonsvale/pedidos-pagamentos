@@ -1,0 +1,20 @@
+apiVersion: eks.amazonaws.com/v1
+kind: IngressClassParams
+metadata:
+  name: alb
+spec:
+  scheme: internet-facing
+  certificateARNs:
+    # Saída "certificate_arn" do Terraform.
+    - arn:aws:acm:sa-east-1:123456789012:certificate/00000000-0000-0000-0000-000000000000
+---
+apiVersion: networking.k8s.io/v1
+kind: IngressClass
+metadata:
+  name: alb
+spec:
+  controller: eks.amazonaws.com/alb
+  parameters:
+    apiGroup: eks.amazonaws.com
+    kind: IngressClassParams
+    name: alb

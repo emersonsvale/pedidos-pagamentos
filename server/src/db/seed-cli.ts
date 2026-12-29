@@ -1,3 +1,4 @@
+import { seedDemoOrders } from './demo-orders.js';
 import { createPool } from './pool.js';
 
 const url = process.env.DATABASE_URL;
@@ -33,5 +34,8 @@ for (const product of products) {
     [...product, ...(product.length === 4 ? [null] : [])],
   );
 }
-await db.end();
 console.log(`${products.length} produtos de exemplo garantidos`);
+if (process.env.DEMO_ORDERS === 'true') {
+  console.log(`${await seedDemoOrders(db)} pedidos de demonstração criados`);
+}
+await db.end();

@@ -1,0 +1,18 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: pedidos
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: pedidos
+    includeTemplates: true
+resources:
+  - service-account.yaml
+  - migrate.yaml
+  - api.yaml
+  - worker.yaml
+  - network-policy.yaml
+configMapGenerator:
+  - name: config
+    envs: [config.env]
+    options:
+      labels: { stage: setup }

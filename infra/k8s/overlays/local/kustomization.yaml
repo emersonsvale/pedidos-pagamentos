@@ -1,0 +1,39 @@
+# Tudo dentro do cluster, com o simulador no lugar da Pagsmile. Senhas só para uso local.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: pedidos
+resources:
+  - ../../base
+  - dependencies.yaml
+configMapGenerator:
+  - name: config
+    behavior: merge
+    literals:
+      # O simulador avisa a aplicação por este endereço, dentro do cluster.
+      - PUBLIC_URL=http://api
+      - PAGSMILE_BASE_URL=http://simulator:4000
+      - SIMULATOR_PUBLIC_URL=http://localhost:4000
+      - COOKIE_SECURE=false
+      - TRUST_PROXY=0
+      - DEMO_ORDERS=true
+secretGenerator:
+  - name: app
+    literals:
+      - DATABASE_URL=postgres://app:app@db:5432/pedidos
+      - RABBITMQ_URL=amqp://app:app@rabbitmq:5672
+      - ORDER_TOKEN_SECRET=apenas-local-troque-por-openssl-rand-hex-32
+      - ADMIN_EMAIL=admin@example.com
+      - ADMIN_PASSWORD=senha-local-123
+      - PAGSMILE_APP_ID=app_simulador
+      - PAGSMILE_SECURITY_KEY=chave_simulador
+    options:
+      labels: { stage: setup }
+images:
+  - name: pedidos-pagamentos
+    newTag: local
+patches:
+  - target: { kind: Job, name: migrate }
+    patch: |
+      - op: replace
+        path: /spec/template/spec/containers/0/command
+        value: [sh, -c, node server/dist/db/migrate-cli.js && node server/dist/db/seed-cli.js]

@@ -1,0 +1,7 @@
+# Aplicado uma vez por ambiente, por um administrador do cluster. O deploy não tem acesso a isto.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - load-balancer.yaml
+  - secrets.yaml
