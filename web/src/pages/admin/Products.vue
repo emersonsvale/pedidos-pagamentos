@@ -2,8 +2,10 @@
 import { onMounted, reactive, ref } from 'vue';
 import { useAction } from '../../admin';
 import { api, type Page, type Product } from '../../api';
+import MaskedInput from '../../components/MaskedInput.vue';
 import SideSheet from '../../components/SideSheet.vue';
 import { brl } from '../../format';
+import { labelMask, moneyCents, moneyMask, skuMask } from '../../masks';
 import { photoOf } from '../../photos';
 
 const { busy, error, run } = useAction();
@@ -38,16 +40,16 @@ function edit(product?: Product) {
     const { priceCents, coffees, ...rest } = product;
     Object.assign(form, rest, {
       coffees: coffees.join('\n'),
-      price: (priceCents / 100).toFixed(2).replace('.', ','),
+      price: moneyMask(String(priceCents)),
     });
   }
   editing.value = true;
 }
 
 async function save() {
-  const match = /^(\d{1,5})(?:[.,](\d{1,2}))?$/.exec(form.price.trim());
-  if (!match) {
-    error.value = 'Preço inválido. Use o formato 34,90.';
+  const priceCents = moneyCents(form.price);
+  if (priceCents < 100 || priceCents > 5_000_000) {
+    error.value = 'O preço precisa ficar entre R$ 1,00 e R$ 50.000,00.';
     return;
   }
   const { id, price: _, coffees, ...rest } = form;
@@ -57,7 +59,7 @@ async function save() {
       .split('\n')
       .map((name) => name.trim())
       .filter(Boolean),
-    priceCents: Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0')),
+    priceCents,
   };
   const saved = await run(async () => {
     await api(id ? 'PUT' : 'POST', `/admin/products${id && `/${id}`}`, { body });
@@ -117,23 +119,47 @@ async function save() {
   >
     <form @submit.prevent="save">
       <p v-if="error" class="notice error" role="alert">{{ error }}</p>
-      <label>Nome <input v-model.trim="form.name" required minlength="2" maxlength="120" /></label>
+      <label>
+        Nome
+        <MaskedInput v-model="form.name" :mask="labelMask" required minlength="2" maxlength="120" />
+      </label>
       <label>
         SKU
-        <input
-          v-model.trim="form.sku"
+        <MaskedInput
+          v-model="form.sku"
+          :mask="skuMask"
           required
+          maxlength="40"
+          placeholder="CAFE-250"
           pattern="[A-Z0-9\-]{2,40}"
           title="Letras maiúsculas, números e hífen"
         />
       </label>
-      <label>Preço (R$) <input v-model="form.price" required inputmode="decimal" /></label>
       <label>
-        Descrição <textarea v-model.trim="form.description" rows="3" maxlength="500" />
+        Preço (R$)
+        <MaskedInput
+          v-model="form.price"
+          :mask="moneyMask"
+          required
+          inputmode="numeric"
+          maxlength="9"
+          placeholder="0,00"
+        />
+      </label>
+      <label>
+        Descrição <textarea v-model="form.description" rows="3" maxlength="500" />
+        <small class="num">{{ form.description.length }} de 500</small>
       </label>
       <label>
         Cafés, um por linha
-        <textarea v-model="form.coffees" rows="3" aria-describedby="coffees-help" />
+        <MaskedInput
+          v-model="form.coffees"
+          :mask="labelMask"
+          multiline
+          rows="3"
+          maxlength="488"
+          aria-describedby="coffees-help"
+        />
       </label>
       <small id="coffees-help">
         O cliente escolhe a moagem de cada um. Deixe vazio se o produto não for café.

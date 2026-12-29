@@ -18,7 +18,12 @@ export type Grind = z.infer<typeof grind>;
 // strictObject: um campo a mais, como um preço enviado pelo navegador, é recusado.
 export const orderInput = z.strictObject({
   customer: z.strictObject({
-    name: z.string().trim().min(3).max(100),
+    name: z
+      .string()
+      .trim()
+      .min(3)
+      .max(100)
+      .regex(/^[\p{L}\p{M}' .-]+$/u, 'Use só letras no nome'),
     email: z.email().max(200),
   }),
   items: z

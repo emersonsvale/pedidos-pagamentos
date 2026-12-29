@@ -32,6 +32,7 @@ void load();
         v-model.trim="typed"
         type="search"
         aria-label="Nome ou e-mail"
+        maxlength="100"
         placeholder="Nome ou e-mail"
       />
       <button :disabled="busy">Buscar</button>

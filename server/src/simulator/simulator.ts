@@ -102,7 +102,7 @@ export class Simulator {
         if (failure === 'invalid_body') {
           return reply.type('text/html').send('<html>gateway</html>');
         }
-        if (failure === 'rejected') return reply.status(400).send(failed('invalid-parameter'));
+        if (failure === 'rejected') return reply.send(failed('trade-type-restricted'));
         return reply.status(500).send({ code: '20000', msg: 'Service Unavailable' });
       });
 
@@ -141,7 +141,7 @@ export class Simulator {
         const { out_trade_no } = z.object({ out_trade_no: z.string() }).parse(request.body);
         const trade = this.trades.get(out_trade_no);
         // O código para "não encontrado" não está documentado; este é uma suposição.
-        if (!trade) return reply.status(400).send(failed('trade-not-exist'));
+        if (!trade) return reply.send(failed('not-exist'));
         return {
           code: '10000',
           msg: 'Success',

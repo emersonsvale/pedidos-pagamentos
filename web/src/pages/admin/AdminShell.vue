@@ -2,6 +2,8 @@
 import { onMounted, reactive } from 'vue';
 import { api } from '../../api';
 import { session, useAction } from '../../admin';
+import MaskedInput from '../../components/MaskedInput.vue';
+import { emailMask } from '../../masks';
 import photo from '../../assets/hero/tall.webp';
 import '../../admin.css';
 
@@ -58,11 +60,24 @@ const signOut = () =>
       <p v-if="error" class="notice error" role="alert">{{ error }}</p>
       <label>
         E-mail
-        <input v-model.trim="login.email" type="email" required autocomplete="username" />
+        <MaskedInput
+          v-model="login.email"
+          :mask="emailMask"
+          type="email"
+          required
+          maxlength="200"
+          autocomplete="username"
+        />
       </label>
       <label>
         Senha
-        <input v-model="login.password" type="password" required autocomplete="current-password" />
+        <input
+          v-model="login.password"
+          type="password"
+          required
+          maxlength="200"
+          autocomplete="current-password"
+        />
       </label>
       <button class="primary" :disabled="busy">{{ busy ? 'Entrando…' : 'Entrar' }}</button>
       <RouterLink to="/">Voltar para a loja</RouterLink>

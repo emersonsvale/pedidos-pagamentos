@@ -124,8 +124,10 @@ export class PagsmileProvider implements PaymentProvider {
     if (head.data.code !== '10000') {
       const reason = head.data.sub_code ?? `code_${status}`;
       if (reason === 'duplicate-out_trade_no') throw new ProviderError('duplicate', reason);
-      // 408 e 429 são recusas temporárias; os outros 4xx são respostas definitivas.
-      const definitive = status >= 400 && status !== 408 && status !== 429;
+      // 40002 é recusa de negócio, e no sandbox ela chega com HTTP 200. Dos 4xx, só 408 e 429
+      // são temporários.
+      const definitive =
+        head.data.code === '40002' || (status >= 400 && status !== 408 && status !== 429);
       throw new ProviderError(definitive ? 'rejected' : 'unknown', reason);
     }
     const parsed = schema.safeParse(json);

@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import type { Grind, Product } from '../api';
 import { brl, grindLines } from '../format';
+import { emailMask, personMask } from '../masks';
 import { photoOf } from '../photos';
+import MaskedInput from './MaskedInput.vue';
 
 export interface CartLine {
   product: Product;
@@ -74,11 +76,25 @@ const email = defineModel<string>('email', { required: true });
     </p>
     <label>
       Nome completo
-      <input v-model.trim="name" required minlength="3" maxlength="100" autocomplete="name" />
+      <MaskedInput
+        v-model="name"
+        :mask="personMask"
+        required
+        minlength="3"
+        maxlength="100"
+        autocomplete="name"
+      />
     </label>
     <label>
       E-mail
-      <input v-model.trim="email" required type="email" maxlength="200" autocomplete="email" />
+      <MaskedInput
+        v-model="email"
+        :mask="emailMask"
+        required
+        type="email"
+        maxlength="200"
+        autocomplete="email"
+      />
     </label>
     <button class="primary" :disabled="sending">
       {{ sending ? 'Criando pedido…' : 'Fazer pedido' }}

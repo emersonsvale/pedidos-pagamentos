@@ -2,8 +2,10 @@
 import QRCode from 'qrcode';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { api, ApiError, messageOf, type OrderDetail } from '../api';
+import MaskedInput from '../components/MaskedInput.vue';
 import OrderInfo from '../components/OrderInfo.vue';
 import { statusLabel } from '../format';
+import { cpfMask, isValidCpf } from '../masks';
 import { pourOverScreen } from '../scene/pour';
 import { savedOrders } from '../storage';
 
@@ -14,6 +16,8 @@ const headers = { 'x-order-token': savedOrders().find((o) => o.id === props.id)?
 const order = ref<OrderDetail>();
 const loadError = ref('');
 const cpf = ref('');
+const cpfComplete = computed(() => cpf.value.length === 14);
+const cpfWrong = computed(() => cpfComplete.value && !isValidCpf(cpf.value));
 const paying = ref(false);
 const payError = ref('');
 const copied = ref(false);
@@ -56,6 +60,7 @@ onMounted(refresh);
 onUnmounted(() => clearTimeout(timer));
 
 async function pay() {
+  if (!isValidCpf(cpf.value)) return;
   paying.value = true;
   payError.value = '';
   try {
@@ -144,20 +149,28 @@ async function copy() {
             <p v-if="payment && !payError" class="notice">{{ statusLabel(payment.status) }}.</p>
             <label>
               CPF de quem vai pagar
-              <input
+              <MaskedInput
                 v-model="cpf"
+                :mask="cpfMask"
                 required
                 inputmode="numeric"
                 autocomplete="off"
-                pattern="\d{3}\.?\d{3}\.?\d{3}-?\d{2}"
+                placeholder="000.000.000-00"
+                minlength="14"
+                maxlength="14"
+                pattern="\d{3}\.\d{3}\.\d{3}-\d{2}"
                 title="Digite os 11 números do CPF"
-                aria-describedby="cpf-help"
+                aria-describedby="cpf-error cpf-help"
+                :aria-invalid="cpfWrong"
               />
             </label>
-            <p id="cpf-help" class="muted">
-              O provedor de pagamento exige. Nós não guardamos. Para testar: 11032341882.
+            <p id="cpf-error" class="field-error" role="alert">
+              {{ cpfWrong ? 'Este CPF não existe. Confira os números.' : '' }}
             </p>
-            <button class="primary" :disabled="paying">
+            <p id="cpf-help" class="muted">
+              O provedor de pagamento exige. Nós não guardamos. Para testar: 110.323.418-82.
+            </p>
+            <button class="primary" :disabled="paying || !cpfComplete || cpfWrong">
               {{ paying ? 'Gerando Pix…' : payment ? 'Gerar novo Pix' : 'Gerar Pix' }}
             </button>
           </form>

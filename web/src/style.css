@@ -1130,6 +1130,17 @@ textarea {
   color: var(--espresso);
   font-weight: 450;
 }
+[aria-invalid='true'] {
+  border-color: var(--cherry);
+}
+.field-error {
+  margin: -0.6rem 0 0.6rem;
+  color: var(--cherry);
+  font-weight: 600;
+}
+.field-error:empty {
+  display: none;
+}
 textarea {
   overflow-wrap: anywhere;
   resize: vertical;

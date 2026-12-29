@@ -9,8 +9,8 @@ const schema = z.object({
   DATABASE_URL: z.url(),
   /** URL pública desta API, usada pelo provedor para enviar notificações. */
   PUBLIC_URL: z.url(),
-  /** true quando há um proxy confiável na frente (muda o IP usado no limite de requisições). */
-  TRUST_PROXY: booleanFlag.default(false),
+  /** Quantos proxies confiáveis há na frente. Confiar em todos deixaria o cliente forjar o IP. */
+  TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(0),
   COOKIE_SECURE: booleanFlag.default(true),
   ORDER_TOKEN_SECRET: z.string().min(32),
   ADMIN_EMAIL: z.email(),
